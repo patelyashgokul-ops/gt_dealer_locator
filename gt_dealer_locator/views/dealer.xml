@@ -59,6 +59,11 @@
                     <field name="published" readonly="1"/>
                 </header>
                 <sheet>
+                    <div class="oe_button_box" name="button_box">
+                        <button name="action_reports" type="object" class="oe_stat_button" icon="fa-list" invisible="not id">
+                            <field name="report_count" widget="statinfo" string="Reports"/>
+                        </button>
+                    </div>
                     <widget name="web_ribbon" title="Archived" bg_color="text-bg-danger" invisible="active"/>
                     <field name="active" invisible="1"/>
                     <field name="image" widget="image" class="oe_avatar"/>

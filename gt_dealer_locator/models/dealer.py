@@ -9,9 +9,9 @@ MANAGER = "gt_dealer_locator.group_manager"
 
 def check_route(company, team, user):
     if team and (not team.active or (team.company_id and team.company_id != company)):
-        raise ValidationError(_("Select an active team serving this company."))
+        raise ValidationError(company.env._("Select an active team serving this company."))
     if user and (user.share or not user.active or company not in user.company_ids):
-        raise ValidationError(_("Select an active internal user of this company."))
+        raise ValidationError(company.env._("Select an active internal user of this company."))
 
 
 def normalized(value):
@@ -52,25 +52,39 @@ class Branch(models.Model):
     coverage_ids = fields.One2many("gt.dealer.coverage", "branch_id")
     territory_ids = fields.One2many("gt.dealer.territory", "branch_id")
     availability_ids = fields.One2many("gt.dealer.availability", "branch_id")
+    report_count = fields.Integer(compute="_compute_report_count")
     _code = models.Constraint("UNIQUE(company_id, code)", "Branch code already exists in this company.")
     _geo = models.Constraint("CHECK(latitude BETWEEN -90 AND 90 AND longitude BETWEEN -180 AND 180)",
                              "Invalid coordinates.")
     _live = models.Constraint("CHECK(NOT published OR active IS TRUE)", "Unpublish before archiving.")
 
+    @api.depends("availability_ids")
+    def _compute_report_count(self):
+        for branch in self:
+            branch.report_count = len(branch.availability_ids)
+
+    def action_reports(self):
+        self.ensure_one()
+        self.check_access("read")
+        action = self.env["ir.actions.actions"]._for_xml_id("gt_dealer_locator.action_availability")
+        return dict(action, domain=[("branch_id", "=", self.id)], context={"default_branch_id": self.id})
+
     def _coordinates(self):
         self.ensure_one()
         return (self.latitude, self.longitude) if self.coordinates_set else None
 
-    def _covers(self, product):
+    def _covers(self, product, website=None):
         self.ensure_one()
         rules = self.coverage_ids.filtered("active")
         exact = rules.filtered(lambda r: r.product_id == product)
-        matches = exact or rules.filtered(lambda r: r.category_id in product.public_categ_ids)
+        matches = exact or rules.filtered(lambda r: r.category_id in product.public_categ_ids and (
+            not r.category_id.website_id or r.category_id.website_id == website
+            or (not website and (not product.website_id or product.website_id == r.category_id.website_id))))
         return bool(product.active and product.sale_ok and matches and all(matches.mapped("supported")))
 
     def _validate_network(self):
         for b in self.sudo().with_context(active_test=False):
-            if not b.name.strip() or not b.code:
+            if not (b.name or "").strip() or not b.code:
                 raise ValidationError(_("Enter a branch name and code."))
             if b.state_id and b.state_id.country_id != b.country_id:
                 raise ValidationError(_("Check the branch state and country."))
@@ -105,12 +119,21 @@ class Branch(models.Model):
 
     @api.model_create_multi
     def create(self, vals_list):
-        records = super().create([dict(v, code=normalized(v.get("code", self.env.context.get("default_code"))))
+        # Wait for all nested detail commands before checking publication.
+        defaults = self.default_get(["code", "published"])
+        records = super().create([dict(v, code=normalized(v.get("code", defaults.get("code"))), published=False)
                                   for v in vals_list])
         records._validate_network()
+        publish = self.browse([b.id for b, v in zip(records, vals_list)
+                               if v.get("published", defaults.get("published"))])
+        if publish:
+            publish.action_publish()
         return records
 
     def write(self, vals):
+        if vals.get("published") and len(vals) > 1:
+            self.write({k: v for k, v in vals.items() if k != "published"})
+            return self.write({"published": True})
         if "code" in vals:
             vals = dict(vals, code=normalized(vals["code"]))
         if "company_id" in vals and any(b.company_id.id != vals["company_id"] for b in self):
@@ -138,7 +161,11 @@ class BranchLine(models.AbstractModel):
 
     @api.model_create_multi
     def create(self, vals_list):
-        lines = super().create(vals_list)
+        if any("company_id" in vals for vals in vals_list):
+            raise ValidationError(_("Company is determined by the branch."))
+        lines = super(BranchLine, self.with_context(
+            {k: v for k, v in self.env.context.items() if k != "default_company_id"}
+        )).create(vals_list).with_env(self.env)
         lines._validate_lines()
         return lines
 
@@ -174,6 +201,13 @@ class Coverage(models.Model):
     _target = models.Constraint("""CHECK((kind = 'product' AND product_id IS NOT NULL AND category_id IS NULL)
         OR (kind = 'category' AND category_id IS NOT NULL AND product_id IS NULL))""",
                                 "Select exactly one matching coverage target.")
+
+    @api.onchange("kind")
+    def _clear_other_target(self):
+        if self.kind == "product":
+            self.category_id = False
+        else:
+            self.product_id = False
 
 
 class Territory(models.Model):
@@ -260,7 +294,7 @@ class Availability(models.Model):
     def _effective_status(self, branch, product, website, now=None):
         now = now or fields.Datetime.now()
         if (not branch.active or website not in branch.website_ids or website.company_id != branch.company_id
-                or (product.website_id and product.website_id != website) or not branch._covers(product)):
+                or (product.website_id and product.website_id != website) or not branch._covers(product, website)):
             return "unknown"
         report = self.search([("branch_id", "=", branch.id), ("product_id", "=", product.id)], limit=1)
         if report and timedelta(0) <= now - report.verified_at < timedelta(days=website.sudo().gt_fresh_days):

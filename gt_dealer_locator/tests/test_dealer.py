@@ -196,3 +196,32 @@ class TestDealer(DealerCase):
                 self.assertIn("form", views["views"])
                 if model == self.Branch:
                     self.assertEqual("recipient_email" in views["views"]["form"]["arch"], user == self.manager)
+
+    def test_inline_publication(self):
+        branch = self.Branch.with_user(self.manager).create(dict(
+            self.vals, code="INLINE", published=True,
+            coverage_ids=[Command.create({"product_id": self.product.id})],
+            territory_ids=[Command.create({"country_id": self.country.id})]))
+        self.assertTrue(branch.published)
+        self.assertEqual(branch.action_reports()["context"]["default_branch_id"], branch.id)
+        with self.assertRaises(ValidationError):
+            branch.territory_ids.unlink()
+
+    def test_company_injection(self):
+        with self.assertRaises(ValidationError):
+            self.Area.with_user(self.manager).create(dict(
+                branch_id=self.branch.id, country_id=self.country.id, company_id=self.b.id))
+        area = self.Area.with_user(self.manager).with_context(default_company_id=self.b.id).create(
+            dict(branch_id=self.branch.id, country_id=self.country.id))
+        self.assertEqual(area.company_id, self.a)
+
+    def test_scoped_category(self):
+        extra = self.env["website"].create({"name": "Second A", "company_id": self.a.id})
+        self.branch.write({"website_ids": [Command.link(extra.id)]})
+        self.cat.website_id = self.site
+        self.rule.unlink()
+        self.Rule.create(dict(branch_id=self.branch.id, kind="category", category_id=self.cat.id))
+        self.assertEqual(self.effective(), "available")
+        self.assertEqual(self.Report._effective_status(self.branch, self.product, extra), "unknown")
+        with self.assertRaises(ValidationError):
+            self.cat.website_id = self.other
