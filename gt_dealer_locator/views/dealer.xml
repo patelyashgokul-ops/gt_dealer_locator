@@ -1,102 +1,371 @@
 <odoo>
-<record id="view_branch_list" model="ir.ui.view">
-<field name="name">dealer.branch.list</field><field name="model">gt.dealer.branch</field>
-<field name="priority">80</field><field name="arch" type="xml"><list ><field name="code"/>
-<field name="name"/>
-<field name="partner_id"/>
-<field name="city"/>
-<field name="country_id"/>
-<field name="company_id"/><field name="published" readonly="1"/></list></field></record>
-<record id="view_branch_kanban" model="ir.ui.view">
-<field name="name">dealer.branch.kanban</field><field name="model">gt.dealer.branch</field>
-<field name="priority">80</field><field name="arch" type="xml"><kanban ><templates><t t-name="card"><div class="d-flex gap-3"><field name="image" widget="image" options="{'size':[64,64]}"/><div><strong><field name="name"/></strong><div><field name="partner_id"/></div><field name="city"/> <field name="country_id"/></div></div><footer><field name="code"/><span class="ms-auto badge text-bg-success" t-if="record.published.raw_value">Published</span><span t-else="" class="ms-auto badge text-bg-secondary">Draft</span></footer></t></templates><field name="published"/></kanban></field></record>
-<record id="view_branch_form" model="ir.ui.view">
-<field name="name">dealer.branch.form</field><field name="model">gt.dealer.branch</field>
-<field name="priority">80</field><field name="arch" type="xml"><form ><header><button name="action_publish" type="object" string="Publish" class="btn-primary" invisible="published or not active" groups="gt_dealer_locator.group_manager"/><button name="action_unpublish" type="object" string="Unpublish" invisible="not published" groups="gt_dealer_locator.group_manager"/><field name="published" readonly="1"/></header>
-<sheet><widget name="web_ribbon" title="Archived" bg_color="text-bg-danger" invisible="active"/><field name="active" invisible="1"/>
-<field name="image" widget="image" class="oe_avatar"/>
-<div class="oe_title"><label for="name"/><h1><field name="name" placeholder="Branch name"/></h1></div>
-<group><group><field name="code"/>
-<field name="partner_id"/>
-<field name="contact_id"/></group><group><field name="company_id" readonly="id"/><field name="website_ids" widget="many2many_tags" domain="[('company_id','=',company_id)]"/></group></group>
-<notebook><page string="Public contact"><group><group><field name="public_name"/>
-<field name="phone"/>
-<field name="show_email"/><field name="public_email" invisible="not show_email"/></group><group><field name="hours"/>
-<field name="description"/></group></group></page>
-<page string="Location"><group><group><field name="address"/>
-<field name="country_id"/><field name="state_id" domain="[('country_id','=',country_id)]"/><field name="city"/>
-<field name="postal_code"/></group><group><field name="coordinates_set"/><field name="latitude" invisible="not coordinates_set"/><field name="longitude" invisible="not coordinates_set"/></group></group></page>
-<page string="Product coverage"><field name="coverage_ids" context="{'active_test':False}"><list editable="bottom"><field name="kind"/><field name="product_id" readonly="kind != 'product'"/><field name="category_id" readonly="kind != 'category'"/><field name="supported"/>
-<field name="active"/></list></field></page>
-<page string="Service territories"><field name="territory_ids" context="{'active_test':False}"><list editable="bottom"><field name="country_id"/><field name="state_id" domain="[('country_id','=',country_id)]"/><field name="city"/>
-<field name="postal_code"/>
-<field name="active"/></list></field></page>
-<page string="Product availability"><div class="alert alert-info" role="alert">Dealer-reported availability. Contact dealer to confirm.</div><field name="availability_ids"><list><field name="product_id"/><field name="status" widget="badge" decoration-success="status == 'available'" decoration-danger="status == 'unavailable'"/><field name="verified_at"/>
-<field name="verified_by"/><button type="object" name="action_verify" string="Verify again" icon="fa-check"/></list></field></page>
-<page string="CRM routing" groups="gt_dealer_locator.group_manager"><group><field name="recipient_email"/>
-<field name="team_id"/>
-<field name="user_id"/></group></page></notebook></sheet></form></field></record>
-<record id="view_territory_list" model="ir.ui.view">
-<field name="name">dealer.territory.list</field><field name="model">gt.dealer.territory</field>
-<field name="priority">80</field><field name="arch" type="xml"><list ><field name="branch_id"/><field name="country_id"/><field name="state_id" domain="[('country_id','=',country_id)]"/><field name="city"/>
-<field name="postal_code"/>
-<field name="active"/><field name="company_id"/></list></field></record>
-<record id="view_territory_form" model="ir.ui.view">
-<field name="name">dealer.territory.form</field><field name="model">gt.dealer.territory</field>
-<field name="priority">80</field><field name="arch" type="xml"><form ><sheet><group><field name="branch_id"/><field name="country_id"/><field name="state_id" domain="[('country_id','=',country_id)]"/><field name="city"/>
-<field name="postal_code"/>
-<field name="active"/></group></sheet></form></field></record>
-<record id="view_availability_list" model="ir.ui.view">
-<field name="name">dealer.availability.list</field><field name="model">gt.dealer.availability</field>
-<field name="priority">80</field><field name="arch" type="xml"><list ><field name="branch_id"/><field name="product_id"/><field name="status" widget="badge" decoration-success="status == 'available'" decoration-danger="status == 'unavailable'"/><field name="verified_at"/>
-<field name="verified_by"/><button type="object" name="action_verify" string="Verify again" icon="fa-check"/><field name="company_id"/></list></field></record>
-<record id="view_availability_form" model="ir.ui.view">
-<field name="name">dealer.availability.form</field><field name="model">gt.dealer.availability</field>
-<field name="priority">80</field><field name="arch" type="xml"><form ><header><button type="object" name="action_verify" string="Verify again" icon="fa-check"/></header><sheet><div class="alert alert-info" role="alert">Dealer-reported availability. Contact dealer to confirm.</div><group><group><field name="branch_id" readonly="id"/><field name="product_id" readonly="id"/><field name="status"/></group><group><field name="verified_at"/>
-<field name="verified_by"/></group></group><field name="notes"/></sheet></form></field></record>
-<record id="view_website_list" model="ir.ui.view">
-<field name="name">dealer.website.list</field><field name="model">website</field>
-<field name="priority">80</field><field name="arch" type="xml"><list create="0" edit="0" delete="0"><field name="name"/>
-<field name="company_id"/><field name="gt_locator_enabled"/>
-<field name="gt_fresh_days"/>
-<field name="gt_fallback_team_id"/>
-<field name="gt_fallback_user_id"/>
-<field name="gt_radius_km"/><button name="action_gt_policy" type="object" string="Configure" icon="fa-cog"/></list></field></record>
-<record id="view_settings_form" model="ir.ui.view">
-<field name="name">dealer.settings.form</field><field name="model">gt.dealer.settings</field>
-<field name="priority">80</field><field name="arch" type="xml"><form ><group><field name="website_id"/><field name="gt_locator_enabled"/>
-<field name="gt_fresh_days"/>
-<field name="gt_fallback_team_id"/>
-<field name="gt_fallback_user_id"/>
-<field name="gt_radius_km"/></group><footer><button type="object" name="action_save" string="Save" class="btn-primary"/><button special="cancel" string="Cancel"/></footer></form></field></record>
-<menuitem id="menu_root" name="Dealer Locator" groups="gt_dealer_locator.group_coordinator" sequence="36"/>
-<record id="view_branch_search" model="ir.ui.view">
-<field name="name">dealer.branch.search</field><field name="model">gt.dealer.branch</field>
-<field name="priority">80</field><field name="arch" type="xml"><search ><field name="name"/>
-<field name="code"/>
-<field name="partner_id"/>
-<field name="city"/><filter name="published" string="Published" domain="[('published','=',True)]"/><separator/><filter name="archived" string="Archived" domain="[('active','=',False)]"/><group><filter name="by_country_id" string="Country" context="{'group_by':'country_id'}"/><filter name="by_partner_id" string="Partner" context="{'group_by':'partner_id'}"/><filter name="by_company_id" string="Company" context="{'group_by':'company_id'}"/></group></search></field></record>
-<record id="action_branch" model="ir.actions.act_window"><field name="name">Dealers</field><field name="res_model">gt.dealer.branch</field><field name="view_mode">list,kanban,form</field><field name="view_id" ref="view_branch_list"/>
-<field name="help" type="html"><p class="o_view_nocontent_smiling_face">Add a dealer branch to define its products and service area.</p></field></record>
-<menuitem id="menu_branch" parent="menu_root" action="action_branch" sequence="10" />
-<record id="view_availability_search" model="ir.ui.view">
-<field name="name">dealer.availability.search</field><field name="model">gt.dealer.availability</field>
-<field name="priority">80</field><field name="arch" type="xml"><search ><field name="branch_id"/>
-<field name="product_id"/><filter name="available" string="Reported available" domain="[('status','=','available')]"/><group><filter name="by_branch_id" string="Branch" context="{'group_by':'branch_id'}"/><filter name="by_status" string="Status" context="{'group_by':'status'}"/><filter name="by_company_id" string="Company" context="{'group_by':'company_id'}"/></group></search></field></record>
-<record id="action_availability" model="ir.actions.act_window"><field name="name">Product Availability</field><field name="res_model">gt.dealer.availability</field><field name="view_mode">list,form</field><field name="view_id" ref="view_availability_list"/>
-<field name="help" type="html"><p class="o_view_nocontent_smiling_face">Dealer-reported availability. Contact dealer to confirm.</p></field></record>
-<menuitem id="menu_availability" parent="menu_root" action="action_availability" sequence="11" />
-<record id="view_territory_search" model="ir.ui.view">
-<field name="name">dealer.territory.search</field><field name="model">gt.dealer.territory</field>
-<field name="priority">80</field><field name="arch" type="xml"><search ><field name="branch_id"/>
-<field name="country_id"/>
-<field name="city"/>
-<field name="postal_code"/><filter name="archived" string="Archived" domain="[('active','=',False)]"/><group><filter name="by_branch_id" string="Branch" context="{'group_by':'branch_id'}"/><filter name="by_country_id" string="Country" context="{'group_by':'country_id'}"/><filter name="by_company_id" string="Company" context="{'group_by':'company_id'}"/></group></search></field></record>
-<record id="action_territory" model="ir.actions.act_window"><field name="name">Service Territories</field><field name="res_model">gt.dealer.territory</field><field name="view_mode">list,form</field><field name="view_id" ref="view_territory_list"/>
-<field name="help" type="html"><p class="o_view_nocontent_smiling_face">Define where a branch serves customers.</p></field></record>
-<menuitem id="menu_territory" parent="menu_root" action="action_territory" sequence="12" />
-
-<record id="action_website" model="ir.actions.act_window"><field name="name">Configuration</field><field name="res_model">website</field><field name="view_mode">list</field><field name="view_id" ref="view_website_list"/>
-<field name="domain">[('company_id','in',allowed_company_ids)]</field></record>
-<menuitem id="menu_website" parent="menu_root" action="action_website" sequence="13" groups="gt_dealer_locator.group_manager"/>
+    <record id="view_branch_list" model="ir.ui.view">
+        <field name="name">dealer.branch.list</field>
+        <field name="model">gt.dealer.branch</field>
+        <field name="priority">80</field>
+        <field name="arch" type="xml">
+            <list>
+                <field name="code"/>
+                <field name="name"/>
+                <field name="partner_id"/>
+                <field name="city"/>
+                <field name="country_id"/>
+                <field name="company_id"/>
+                <field name="published" readonly="1"/>
+            </list>
+        </field>
+    </record>
+    <record id="view_branch_kanban" model="ir.ui.view">
+        <field name="name">dealer.branch.kanban</field>
+        <field name="model">gt.dealer.branch</field>
+        <field name="priority">80</field>
+        <field name="arch" type="xml">
+            <kanban>
+                <templates>
+                    <t t-name="card">
+                        <div class="d-flex gap-3">
+                            <field name="image" widget="image" options="{'size':[64,64]}"/>
+                            <div>
+                                <strong>
+                                    <field name="name"/>
+                                </strong>
+                                <div>
+                                    <field name="partner_id"/>
+                                </div>
+                                <field name="city"/>
+                                <field name="country_id"/>
+                            </div>
+                        </div>
+                        <footer>
+                            <field name="code"/>
+                            <span class="ms-auto badge text-bg-success" t-if="record.published.raw_value">Published</span>
+                            <span t-else="" class="ms-auto badge text-bg-secondary">Draft</span>
+                        </footer>
+                    </t>
+                </templates>
+                <field name="published"/>
+            </kanban>
+        </field>
+    </record>
+    <record id="view_branch_form" model="ir.ui.view">
+        <field name="name">dealer.branch.form</field>
+        <field name="model">gt.dealer.branch</field>
+        <field name="priority">80</field>
+        <field name="arch" type="xml">
+            <form>
+                <header>
+                    <button name="action_publish" type="object" string="Publish" class="btn-primary" invisible="published or not active" groups="gt_dealer_locator.group_manager"/>
+                    <button name="action_unpublish" type="object" string="Unpublish" invisible="not published" groups="gt_dealer_locator.group_manager"/>
+                    <field name="published" readonly="1"/>
+                </header>
+                <sheet>
+                    <widget name="web_ribbon" title="Archived" bg_color="text-bg-danger" invisible="active"/>
+                    <field name="active" invisible="1"/>
+                    <field name="image" widget="image" class="oe_avatar"/>
+                    <div class="oe_title">
+                        <label for="name"/>
+                        <h1>
+                            <field name="name" placeholder="Branch name"/>
+                        </h1>
+                    </div>
+                    <group>
+                        <group>
+                            <field name="code"/>
+                            <field name="partner_id"/>
+                            <field name="contact_id"/>
+                        </group>
+                        <group>
+                            <field name="company_id" readonly="id"/>
+                            <field name="website_ids" widget="many2many_tags" domain="[('company_id','=',company_id)]"/>
+                        </group>
+                    </group>
+                    <notebook>
+                        <page string="Public contact">
+                            <group>
+                                <group>
+                                    <field name="public_name"/>
+                                    <field name="phone"/>
+                                    <field name="show_email"/>
+                                    <field name="public_email" invisible="not show_email"/>
+                                </group>
+                                <group>
+                                    <field name="hours"/>
+                                    <field name="description"/>
+                                </group>
+                            </group>
+                        </page>
+                        <page string="Location">
+                            <group>
+                                <group>
+                                    <field name="address"/>
+                                    <field name="country_id"/>
+                                    <field name="state_id" domain="[('country_id','=',country_id)]"/>
+                                    <field name="city"/>
+                                    <field name="postal_code"/>
+                                </group>
+                                <group>
+                                    <field name="coordinates_set"/>
+                                    <field name="latitude" invisible="not coordinates_set"/>
+                                    <field name="longitude" invisible="not coordinates_set"/>
+                                </group>
+                            </group>
+                        </page>
+                        <page string="Product coverage">
+                            <field name="coverage_ids" context="{'active_test':False}">
+                                <list editable="bottom">
+                                    <field name="kind"/>
+                                    <field name="product_id" readonly="kind != 'product'"/>
+                                    <field name="category_id" readonly="kind != 'category'"/>
+                                    <field name="supported"/>
+                                    <field name="active"/>
+                                </list>
+                            </field>
+                        </page>
+                        <page string="Service territories">
+                            <field name="territory_ids" context="{'active_test':False}">
+                                <list editable="bottom">
+                                    <field name="country_id"/>
+                                    <field name="state_id" domain="[('country_id','=',country_id)]"/>
+                                    <field name="city"/>
+                                    <field name="postal_code"/>
+                                    <field name="active"/>
+                                </list>
+                            </field>
+                        </page>
+                        <page string="Product availability">
+                            <div class="alert alert-info" role="alert">Dealer-reported availability. Contact dealer to confirm.</div>
+                            <field name="availability_ids">
+                                <list>
+                                    <field name="product_id"/>
+                                    <field name="status" widget="badge" decoration-success="status == 'available'" decoration-danger="status == 'unavailable'"/>
+                                    <field name="verified_at"/>
+                                    <field name="verified_by"/>
+                                    <button type="object" name="action_verify" string="Verify again" icon="fa-check"/>
+                                </list>
+                            </field>
+                        </page>
+                        <page string="CRM routing" groups="gt_dealer_locator.group_manager">
+                            <group>
+                                <field name="recipient_email"/>
+                                <field name="team_id"/>
+                                <field name="user_id"/>
+                            </group>
+                        </page>
+                    </notebook>
+                </sheet>
+            </form>
+        </field>
+    </record>
+    <record id="view_territory_list" model="ir.ui.view">
+        <field name="name">dealer.territory.list</field>
+        <field name="model">gt.dealer.territory</field>
+        <field name="priority">80</field>
+        <field name="arch" type="xml">
+            <list>
+                <field name="branch_id"/>
+                <field name="country_id"/>
+                <field name="state_id" domain="[('country_id','=',country_id)]"/>
+                <field name="city"/>
+                <field name="postal_code"/>
+                <field name="active"/>
+                <field name="company_id"/>
+            </list>
+        </field>
+    </record>
+    <record id="view_territory_form" model="ir.ui.view">
+        <field name="name">dealer.territory.form</field>
+        <field name="model">gt.dealer.territory</field>
+        <field name="priority">80</field>
+        <field name="arch" type="xml">
+            <form>
+                <sheet>
+                    <group>
+                        <field name="branch_id"/>
+                        <field name="country_id"/>
+                        <field name="state_id" domain="[('country_id','=',country_id)]"/>
+                        <field name="city"/>
+                        <field name="postal_code"/>
+                        <field name="active"/>
+                    </group>
+                </sheet>
+            </form>
+        </field>
+    </record>
+    <record id="view_availability_list" model="ir.ui.view">
+        <field name="name">dealer.availability.list</field>
+        <field name="model">gt.dealer.availability</field>
+        <field name="priority">80</field>
+        <field name="arch" type="xml">
+            <list>
+                <field name="branch_id"/>
+                <field name="product_id"/>
+                <field name="status" widget="badge" decoration-success="status == 'available'" decoration-danger="status == 'unavailable'"/>
+                <field name="verified_at"/>
+                <field name="verified_by"/>
+                <button type="object" name="action_verify" string="Verify again" icon="fa-check"/>
+                <field name="company_id"/>
+            </list>
+        </field>
+    </record>
+    <record id="view_availability_form" model="ir.ui.view">
+        <field name="name">dealer.availability.form</field>
+        <field name="model">gt.dealer.availability</field>
+        <field name="priority">80</field>
+        <field name="arch" type="xml">
+            <form>
+                <header>
+                    <button type="object" name="action_verify" string="Verify again" icon="fa-check"/>
+                </header>
+                <sheet>
+                    <div class="alert alert-info" role="alert">Dealer-reported availability. Contact dealer to confirm.</div>
+                    <group>
+                        <group>
+                            <field name="branch_id" readonly="id"/>
+                            <field name="product_id" readonly="id"/>
+                            <field name="status"/>
+                        </group>
+                        <group>
+                            <field name="verified_at"/>
+                            <field name="verified_by"/>
+                        </group>
+                    </group>
+                    <field name="notes"/>
+                </sheet>
+            </form>
+        </field>
+    </record>
+    <record id="view_website_list" model="ir.ui.view">
+        <field name="name">dealer.website.list</field>
+        <field name="model">website</field>
+        <field name="priority">80</field>
+        <field name="arch" type="xml">
+            <list create="0" edit="0" delete="0">
+                <field name="name"/>
+                <field name="company_id"/>
+                <field name="gt_locator_enabled"/>
+                <field name="gt_fresh_days"/>
+                <field name="gt_fallback_team_id"/>
+                <field name="gt_fallback_user_id"/>
+                <field name="gt_radius_km"/>
+                <button name="action_gt_policy" type="object" string="Configure" icon="fa-cog"/>
+            </list>
+        </field>
+    </record>
+    <record id="view_settings_form" model="ir.ui.view">
+        <field name="name">dealer.settings.form</field>
+        <field name="model">gt.dealer.settings</field>
+        <field name="priority">80</field>
+        <field name="arch" type="xml">
+            <form>
+                <group>
+                    <field name="website_id"/>
+                    <field name="gt_locator_enabled"/>
+                    <field name="gt_fresh_days"/>
+                    <field name="gt_fallback_team_id"/>
+                    <field name="gt_fallback_user_id"/>
+                    <field name="gt_radius_km"/>
+                </group>
+                <footer>
+                    <button type="object" name="action_save" string="Save" class="btn-primary"/>
+                    <button special="cancel" string="Cancel"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+    <menuitem id="menu_root" name="Dealer Locator" groups="gt_dealer_locator.group_coordinator" sequence="36"/>
+    <record id="view_branch_search" model="ir.ui.view">
+        <field name="name">dealer.branch.search</field>
+        <field name="model">gt.dealer.branch</field>
+        <field name="priority">80</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="name"/>
+                <field name="code"/>
+                <field name="partner_id"/>
+                <field name="city"/>
+                <filter name="published" string="Published" domain="[('published','=',True)]"/>
+                <separator/>
+                <filter name="archived" string="Archived" domain="[('active','=',False)]"/>
+                <group>
+                    <filter name="by_country_id" string="Country" context="{'group_by':'country_id'}"/>
+                    <filter name="by_partner_id" string="Partner" context="{'group_by':'partner_id'}"/>
+                    <filter name="by_company_id" string="Company" context="{'group_by':'company_id'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+    <record id="action_branch" model="ir.actions.act_window">
+        <field name="name">Dealers</field>
+        <field name="res_model">gt.dealer.branch</field>
+        <field name="view_mode">list,kanban,form</field>
+        <field name="view_id" ref="view_branch_list"/>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">Add a dealer branch to define its products and service area.</p>
+        </field>
+    </record>
+    <menuitem id="menu_branch" parent="menu_root" action="action_branch" sequence="10"/>
+    <record id="view_availability_search" model="ir.ui.view">
+        <field name="name">dealer.availability.search</field>
+        <field name="model">gt.dealer.availability</field>
+        <field name="priority">80</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="branch_id"/>
+                <field name="product_id"/>
+                <filter name="available" string="Reported available" domain="[('status','=','available')]"/>
+                <group>
+                    <filter name="by_branch_id" string="Branch" context="{'group_by':'branch_id'}"/>
+                    <filter name="by_status" string="Status" context="{'group_by':'status'}"/>
+                    <filter name="by_company_id" string="Company" context="{'group_by':'company_id'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+    <record id="action_availability" model="ir.actions.act_window">
+        <field name="name">Product Availability</field>
+        <field name="res_model">gt.dealer.availability</field>
+        <field name="view_mode">list,form</field>
+        <field name="view_id" ref="view_availability_list"/>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">Dealer-reported availability. Contact dealer to confirm.</p>
+        </field>
+    </record>
+    <menuitem id="menu_availability" parent="menu_root" action="action_availability" sequence="11"/>
+    <record id="view_territory_search" model="ir.ui.view">
+        <field name="name">dealer.territory.search</field>
+        <field name="model">gt.dealer.territory</field>
+        <field name="priority">80</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="branch_id"/>
+                <field name="country_id"/>
+                <field name="city"/>
+                <field name="postal_code"/>
+                <filter name="archived" string="Archived" domain="[('active','=',False)]"/>
+                <group>
+                    <filter name="by_branch_id" string="Branch" context="{'group_by':'branch_id'}"/>
+                    <filter name="by_country_id" string="Country" context="{'group_by':'country_id'}"/>
+                    <filter name="by_company_id" string="Company" context="{'group_by':'company_id'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+    <record id="action_territory" model="ir.actions.act_window">
+        <field name="name">Service Territories</field>
+        <field name="res_model">gt.dealer.territory</field>
+        <field name="view_mode">list,form</field>
+        <field name="view_id" ref="view_territory_list"/>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">Define where a branch serves customers.</p>
+        </field>
+    </record>
+    <menuitem id="menu_territory" parent="menu_root" action="action_territory" sequence="12"/>
+    <record id="action_website" model="ir.actions.act_window">
+        <field name="name">Configuration</field>
+        <field name="res_model">website</field>
+        <field name="view_mode">list</field>
+        <field name="view_id" ref="view_website_list"/>
+        <field name="domain">[('company_id','in',allowed_company_ids)]</field>
+    </record>
+    <menuitem id="menu_website" parent="menu_root" action="action_website" sequence="13" groups="gt_dealer_locator.group_manager"/>
 </odoo>

@@ -232,6 +232,8 @@ class Availability(models.Model):
                 raise ValidationError(_("Report only products covered by this branch."))
 
     def _stamp(self, vals):
+        if self.env.su and self.env.context.get("install_demo") and "verified_at" in vals:
+            return dict(vals, verified_by=self.env.uid)
         if {"verified_at", "verified_by"} & vals.keys():
             raise AccessError(_("Verification is recorded automatically."))
         return dict(vals, verified_at=fields.Datetime.now(), verified_by=self.env.uid)

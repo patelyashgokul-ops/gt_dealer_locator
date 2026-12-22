@@ -1,0 +1,263 @@
+<odoo noupdate="1">
+    <record model="product.public.category" id="demo_category">
+        <field name="name">Fictional Solar</field>
+    </record>
+    <record model="product.template" id="demo_solar">
+        <field name="name">Example Solar System</field>
+        <field name="public_categ_ids" eval="[(4, ref('demo_category'))]"/>
+    </record>
+    <record model="res.partner" id="demo_dealerA">
+        <field name="name">Fictional Solar A</field>
+        <field name="is_company" eval="True"/>
+    </record>
+    <record model="gt.dealer.branch" id="demo_branchA">
+        <field name="website_ids" search="[('company_id','=',ref('base.main_company'))]"/>
+        <field name="name">Example Dealer A</field>
+        <field name="public_name">Example Dealer A</field>
+        <field name="code">DEMO-A</field>
+        <field name="partner_id" ref="demo_dealerA"/>
+        <field name="address">10 Example Road</field>
+        <field name="city">Sample City</field>
+        <field name="country_id" ref="base.us"/>
+        <field name="phone">+1 202 555 0100</field>
+        <field name="recipient_email">solar0@example.invalid</field>
+        <field name="team_id" ref="sales_team.team_sales_department"/>
+        <field name="user_id" ref="base.user_admin"/>
+        <field name="coordinates_set" eval="True"/>
+        <field name="latitude">37.01798642025271</field>
+        <field name="longitude">-119</field>
+        <field name="active" eval="True"/>
+    </record>
+    <record model="gt.dealer.territory" id="demo_areaA">
+        <field name="branch_id" ref="demo_branchA"/>
+        <field name="country_id" ref="base.us"/>
+        <field name="city">Sample City</field>
+    </record>
+    <record model="gt.dealer.coverage" id="demo_ruleA">
+        <field name="branch_id" ref="demo_branchA"/>
+        <field name="product_id" ref="demo_solar"/>
+    </record>
+    <record model="gt.dealer.availability" id="demo_reportA">
+        <field name="branch_id" ref="demo_branchA"/>
+        <field name="product_id" ref="demo_solar"/>
+        <field name="status">unavailable</field>
+    </record>
+    <record model="gt.dealer.branch" id="demo_branchA">
+        <field name="published" eval="True"/>
+    </record>
+    <record model="res.partner" id="demo_dealerB">
+        <field name="name">Fictional Solar B</field>
+        <field name="is_company" eval="True"/>
+    </record>
+    <record model="gt.dealer.branch" id="demo_branchB">
+        <field name="website_ids" search="[('company_id','=',ref('base.main_company'))]"/>
+        <field name="name">Example Dealer B</field>
+        <field name="public_name">Example Dealer B</field>
+        <field name="code">DEMO-B</field>
+        <field name="partner_id" ref="demo_dealerB"/>
+        <field name="address">10 Example Road</field>
+        <field name="city">Sample City</field>
+        <field name="country_id" ref="base.us"/>
+        <field name="phone">+1 202 555 0101</field>
+        <field name="recipient_email">solar1@example.invalid</field>
+        <field name="team_id" ref="sales_team.team_sales_department"/>
+        <field name="user_id" ref="base.user_admin"/>
+        <field name="coordinates_set" eval="True"/>
+        <field name="latitude">37.04496605063177</field>
+        <field name="longitude">-119</field>
+        <field name="active" eval="True"/>
+    </record>
+    <record model="gt.dealer.territory" id="demo_areaB">
+        <field name="branch_id" ref="demo_branchB"/>
+        <field name="country_id" ref="base.us"/>
+        <field name="city">Sample City</field>
+    </record>
+    <record model="gt.dealer.coverage" id="demo_ruleB">
+        <field name="branch_id" ref="demo_branchB"/>
+        <field name="product_id" ref="demo_solar"/>
+    </record>
+    <record model="gt.dealer.availability" id="demo_reportB">
+        <field name="branch_id" ref="demo_branchB"/>
+        <field name="product_id" ref="demo_solar"/>
+        <field name="status">available</field>
+    </record>
+    <record model="gt.dealer.branch" id="demo_branchB">
+        <field name="published" eval="True"/>
+    </record>
+    <record model="res.partner" id="demo_dealerC">
+        <field name="name">Fictional Solar C</field>
+        <field name="is_company" eval="True"/>
+    </record>
+    <record model="gt.dealer.branch" id="demo_branchC">
+        <field name="website_ids" search="[('company_id','=',ref('base.main_company'))]"/>
+        <field name="name">Example Dealer C</field>
+        <field name="public_name">Example Dealer C</field>
+        <field name="code">DEMO-C</field>
+        <field name="partner_id" ref="demo_dealerC"/>
+        <field name="address">10 Example Road</field>
+        <field name="city">Sample City</field>
+        <field name="country_id" ref="base.us"/>
+        <field name="phone">+1 202 555 0102</field>
+        <field name="recipient_email">solar2@example.invalid</field>
+        <field name="team_id" ref="sales_team.team_sales_department"/>
+        <field name="user_id" ref="base.user_admin"/>
+        <field name="coordinates_set" eval="True"/>
+        <field name="latitude">37.07194568101084</field>
+        <field name="longitude">-119</field>
+        <field name="active" eval="True"/>
+    </record>
+    <record model="gt.dealer.territory" id="demo_areaC">
+        <field name="branch_id" ref="demo_branchC"/>
+        <field name="country_id" ref="base.us"/>
+        <field name="city">Sample City</field>
+    </record>
+    <record model="gt.dealer.coverage" id="demo_ruleC">
+        <field name="branch_id" ref="demo_branchC"/>
+        <field name="product_id" ref="demo_solar"/>
+    </record>
+    <record model="gt.dealer.availability" id="demo_reportC">
+        <field name="branch_id" ref="demo_branchC"/>
+        <field name="product_id" ref="demo_solar"/>
+        <field name="status">available</field>
+    </record>
+    <record model="gt.dealer.branch" id="demo_branchC">
+        <field name="published" eval="True"/>
+    </record>
+    <record model="res.partner" id="demo_dealerArchived">
+        <field name="name">Fictional Solar Archived</field>
+        <field name="is_company" eval="True"/>
+    </record>
+    <record model="gt.dealer.branch" id="demo_branchArchived">
+        <field name="website_ids" search="[('company_id','=',ref('base.main_company'))]"/>
+        <field name="name">Example Dealer Archived</field>
+        <field name="public_name">Example Dealer Archived</field>
+        <field name="code">DEMO-Archived</field>
+        <field name="partner_id" ref="demo_dealerArchived"/>
+        <field name="address">10 Example Road</field>
+        <field name="city">Sample City</field>
+        <field name="country_id" ref="base.us"/>
+        <field name="phone">+1 202 555 0103</field>
+        <field name="recipient_email">solar3@example.invalid</field>
+        <field name="team_id" ref="sales_team.team_sales_department"/>
+        <field name="user_id" ref="base.user_admin"/>
+        <field name="coordinates_set" eval="True"/>
+        <field name="latitude">37.08993210126354</field>
+        <field name="longitude">-119</field>
+        <field name="active" eval="False"/>
+    </record>
+    <record model="gt.dealer.territory" id="demo_areaArchived">
+        <field name="branch_id" ref="demo_branchArchived"/>
+        <field name="country_id" ref="base.us"/>
+        <field name="city">Sample City</field>
+    </record>
+    <record model="gt.dealer.coverage" id="demo_ruleArchived">
+        <field name="branch_id" ref="demo_branchArchived"/>
+        <field name="product_id" ref="demo_solar"/>
+    </record>
+    <record model="res.partner" id="demo_dealerDraft">
+        <field name="name">Fictional Solar Draft</field>
+        <field name="is_company" eval="True"/>
+    </record>
+    <record model="gt.dealer.branch" id="demo_branchDraft">
+        <field name="website_ids" search="[('company_id','=',ref('base.main_company'))]"/>
+        <field name="name">Example Dealer Draft</field>
+        <field name="public_name">Example Dealer Draft</field>
+        <field name="code">DEMO-Draft</field>
+        <field name="partner_id" ref="demo_dealerDraft"/>
+        <field name="address">10 Example Road</field>
+        <field name="city">Sample City</field>
+        <field name="country_id" ref="base.us"/>
+        <field name="phone">+1 202 555 0104</field>
+        <field name="recipient_email">solar4@example.invalid</field>
+        <field name="team_id" ref="sales_team.team_sales_department"/>
+        <field name="user_id" ref="base.user_admin"/>
+        <field name="coordinates_set" eval="True"/>
+        <field name="latitude">37.107918521516254</field>
+        <field name="longitude">-119</field>
+        <field name="active" eval="True"/>
+    </record>
+    <record model="gt.dealer.territory" id="demo_areaDraft">
+        <field name="branch_id" ref="demo_branchDraft"/>
+        <field name="country_id" ref="base.us"/>
+        <field name="city">Sample City</field>
+    </record>
+    <record model="gt.dealer.coverage" id="demo_ruleDraft">
+        <field name="branch_id" ref="demo_branchDraft"/>
+        <field name="product_id" ref="demo_solar"/>
+    </record>
+    <record model="res.partner" id="demo_dealerStale">
+        <field name="name">Fictional Solar Stale</field>
+        <field name="is_company" eval="True"/>
+    </record>
+    <record model="gt.dealer.branch" id="demo_branchStale">
+        <field name="website_ids" search="[('company_id','=',ref('base.main_company'))]"/>
+        <field name="name">Example Dealer Stale</field>
+        <field name="public_name">Example Dealer Stale</field>
+        <field name="code">DEMO-Stale</field>
+        <field name="partner_id" ref="demo_dealerStale"/>
+        <field name="address">10 Example Road</field>
+        <field name="city">Sample City</field>
+        <field name="country_id" ref="base.us"/>
+        <field name="phone">+1 202 555 0105</field>
+        <field name="recipient_email">solar5@example.invalid</field>
+        <field name="team_id" ref="sales_team.team_sales_department"/>
+        <field name="user_id" ref="base.user_admin"/>
+        <field name="coordinates_set" eval="True"/>
+        <field name="latitude">37.125904941768965</field>
+        <field name="longitude">-119</field>
+        <field name="active" eval="True"/>
+    </record>
+    <record model="gt.dealer.territory" id="demo_areaStale">
+        <field name="branch_id" ref="demo_branchStale"/>
+        <field name="country_id" ref="base.us"/>
+        <field name="city">Sample City</field>
+    </record>
+    <record model="gt.dealer.coverage" id="demo_ruleStale">
+        <field name="branch_id" ref="demo_branchStale"/>
+        <field name="product_id" ref="demo_solar"/>
+    </record>
+    <record model="gt.dealer.availability" id="demo_reportStale">
+        <field name="branch_id" ref="demo_branchStale"/>
+        <field name="product_id" ref="demo_solar"/>
+        <field name="status">available</field>
+        <field name="verified_at" eval="datetime.now() - timedelta(days=10)"/>
+    </record>
+    <record model="gt.dealer.branch" id="demo_branchStale">
+        <field name="published" eval="True"/>
+    </record>
+    <record model="res.partner" id="demo_dealerCategory">
+        <field name="name">Fictional Solar Category</field>
+        <field name="is_company" eval="True"/>
+    </record>
+    <record model="gt.dealer.branch" id="demo_branchCategory">
+        <field name="website_ids" search="[('company_id','=',ref('base.main_company'))]"/>
+        <field name="name">Example Dealer Category</field>
+        <field name="public_name">Example Dealer Category</field>
+        <field name="code">DEMO-Category</field>
+        <field name="partner_id" ref="demo_dealerCategory"/>
+        <field name="address">10 Example Road</field>
+        <field name="city">Sample City</field>
+        <field name="country_id" ref="base.us"/>
+        <field name="phone">+1 202 555 0106</field>
+        <field name="recipient_email">solar6@example.invalid</field>
+        <field name="team_id" ref="sales_team.team_sales_department"/>
+        <field name="user_id" ref="base.user_admin"/>
+        <field name="coordinates_set" eval="True"/>
+        <field name="latitude">37.14389136202168</field>
+        <field name="longitude">-119</field>
+        <field name="active" eval="True"/>
+    </record>
+    <record model="gt.dealer.territory" id="demo_areaCategory">
+        <field name="branch_id" ref="demo_branchCategory"/>
+        <field name="country_id" ref="base.us"/>
+        <field name="city">Sample City</field>
+    </record>
+    <record model="gt.dealer.coverage" id="demo_ruleCategory">
+        <field name="branch_id" ref="demo_branchCategory"/>
+        <field name="kind">category</field>
+        <field name="category_id" ref="demo_category"/>
+    </record>
+    <record model="gt.dealer.branch" id="demo_branchCategory">
+        <field name="published" eval="True"/>
+    </record>
+</odoo>
