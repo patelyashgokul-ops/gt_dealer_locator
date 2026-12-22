@@ -7,7 +7,9 @@ from PIL import Image, UnidentifiedImageError
 from odoo import http
 from odoo.http import request
 
-from .models.matcher import NUMBERS
+from odoo.exceptions import ValidationError
+
+from .models.matcher import InvalidFilter, NUMBERS
 
 
 def secure(response):
@@ -25,7 +27,7 @@ def check_input():
     if (NUMBERS.intersection(data.args) or len(data.query_string) > 2048
             or (data.content_length or 0) > 4096
             or any(len(data.values.getlist(k)) != 1 for k in data.values)):
-        raise ValueError("filters")
+        raise InvalidFilter("filters")
 
 
 class Locator(http.Controller):
@@ -43,7 +45,7 @@ class Locator(http.Controller):
             try:
                 check_input()
                 result = matcher._match(site, params)
-            except ValueError:
+            except InvalidFilter:
                 values["reason"] = "invalid"
                 status = 400
             else:
@@ -61,7 +63,7 @@ class Locator(http.Controller):
         try:
             check_input()
             values = request.env["gt.dealer.matcher"]._match(request.env.website, params, dealer)
-        except ValueError:
+        except InvalidFilter:
             return missing()
         if not values.pop("validation")["eligible"]:
             return missing()
@@ -78,7 +80,6 @@ class Locator(http.Controller):
         branch = request.env["gt.dealer.matcher"]._branches(site, dealer)
         if not branch or not branch.thumbnail:
             return missing()
-        from odoo.exceptions import ValidationError
         try:
             branch._validate_network()
             with Image.open(BytesIO(base64.b64decode(branch.thumbnail))) as source:

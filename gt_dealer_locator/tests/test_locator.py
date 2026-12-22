@@ -1,7 +1,10 @@
 import base64
+import logging
+from time import perf_counter
 from datetime import timedelta
 from io import BytesIO
 
+from lxml import html
 from PIL import Image
 from unittest.mock import patch
 
@@ -137,6 +140,23 @@ class TestMatching(DiscoveryCase):
         self.assertEqual(self.find(**q, sort="nearest")["rows"][0]["name"], "Near")
         self.assertEqual(self.find(**q)["rows"][0]["name"], "Central")
 
+    def test_59_volume(self):
+        batch = self.Branch.create([dict(self.vals, code=f"SCALE{i}", public_name=f"Dealer {i:03d}")
+                                    for i in range(99)])
+        self.Rule.create([dict(self.line, branch_id=i) for i in batch.ids])
+        self.Area.create([dict(branch_id=i, country_id=self.country.id) for i in batch.ids])
+        batch.action_publish()
+        self.env.invalidate_all()
+        start = perf_counter()
+        before = self.env.cr.sql_log_count
+        result = self.find(product=self.product.id)
+        queries = self.env.cr.sql_log_count - before
+        logging.getLogger(__name__).info("100 published branches in %.1f ms, %s SQL queries",
+                                         (perf_counter() - start) * 1000, queries)
+        self.assertEqual(result["total"], 100)
+        self.assertEqual(len(result["rows"]), 12)
+        self.assertLess(queries, 80)
+
     def test_input(self):
         for data in ({"company_id": "1"}, {"product": []}, {"page": "10001"}, {"city": "x"*101},
                      {"lat": "0"}, {"lon": "181", "lat": "0"}, {"lat": "nan", "lon": "inf"},
@@ -175,6 +195,23 @@ class TestPublic(DiscoveryCase, HttpCase):
             self.assertEqual(self.url_open(url).status_code, 404)
         self.site.gt_locator_enabled = False
         self.assertEqual(self.url_open(base).status_code, 404)
+
+    def test_post_and_private_context(self):
+        base = "/dealer-locator"
+        form = html.fromstring(self.url_open(base).content)
+        token = form.xpath("//input[@name='csrf_token']/@value")[0]
+        for invalid in ({"lat": "NaN", "lon": "0"}, {"lat": "0", "lon": "inf"},
+                        {"city": "x"*101}, {"company_id": "1"}, {"page": "99999999"}):
+            res = self.url_open(base, data=dict(invalid, csrf_token=token))
+            self.assertEqual(res.status_code, 400)
+            self.assertNotIn("View Dealer", res.text)
+        res = self.url_open(base, data=dict(csrf_token=token, city="<script>evil()</script>"))
+        self.assertNotIn("<script>evil()", res.text)
+        self.product.is_published = False
+        self.assertEqual(self.url_open(f"{base}/dealer/{self.branch.id}?product={self.product.id}").status_code, 404)
+        self.branch.action_unpublish()
+        self.branch.active = False
+        self.assertEqual(self.url_open(f"{base}/dealer/{self.branch.id}").status_code, 404)
 
     def test_47_cross_company(self):
         team = self.env["crm.team"].create(dict(name="Remote", company_id=self.b.id))

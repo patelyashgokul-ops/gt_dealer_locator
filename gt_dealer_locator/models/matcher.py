@@ -14,10 +14,14 @@ IDS = {"product", "category", "country", "state", "page", "size"}
 NUMBERS = {"lat", "lon", "radius"}
 
 
+class InvalidFilter(ValueError):
+    """Malformed public search parameter."""
+
+
 def coordinates(lat, lon):
     for value, bound in ((lat, 90), (lon, 180)):
         if type(value) not in (int, float) or not -bound <= value <= bound:
-            raise ValueError("coordinates")
+            raise InvalidFilter("coordinates")
     return lat, lon
 
 
@@ -33,34 +37,34 @@ def normalize(params):
     if not isinstance(params, dict) or params.keys() - IDS - NUMBERS - {
         "city", "postal", "available", "sort", "keyword"
     }:
-        raise ValueError("filters")
+        raise InvalidFilter("filters")
     q = {"page": 1, "size": 12, "sort": "recommended"}
     for key, raw in params.items():
         if type(raw) is not str or len(raw) > 100 or any(ord(c) < 32 for c in raw):
-            raise ValueError("filters")
+            raise InvalidFilter("filters")
         if raw == "":
             continue
         value = raw.strip()
         if key in IDS:
             if not re.fullmatch("[1-9][0-9]{0,9}", value) or int(value) > 2147483647:
-                raise ValueError("identifier")
+                raise InvalidFilter("identifier")
             value = int(value)
         elif key in NUMBERS:
             if not re.fullmatch(r"-?[0-9]+(?:\.[0-9]+)?(?:[eE][+-]?[0-9]{1,3})?", value):
-                raise ValueError("location")
+                raise InvalidFilter("location")
             value = float(value)
         elif key == "available" and value != "1":
-            raise ValueError("filters")
+            raise InvalidFilter("filters")
         q[key] = value
     if q["sort"] not in ("nearest", "name", "recommended") or q["page"] > 10000:
-        raise ValueError("filters")
+        raise InvalidFilter("filters")
     q["size"] = min(q["size"], 24)
     if NUMBERS.intersection(q):
         q["origin"] = coordinates(q.get("lat"), q.get("lon"))
         if not 0 < q.get("radius", 1) <= 20100:
-            raise ValueError("radius")
+            raise InvalidFilter("radius")
     if q.get("available") and not ("product" in q or "category" in q):
-        raise ValueError("selection")
+        raise InvalidFilter("selection")
     return q
 
 
@@ -136,7 +140,7 @@ class Matcher(models.AbstractModel):
     def _validate_selection(self, site, branch_id, params):
         """Internal only. Re-run on submission, never accept a previous outcome."""
         if type(branch_id) is not int or not 0 < branch_id <= 2147483647:
-            raise ValueError("identifier")
+            raise InvalidFilter("identifier")
         return self._match(site, params, branch_id)["validation"]
 
     def _match(self, site, params, branch_id=None):
@@ -174,7 +178,7 @@ class Matcher(models.AbstractModel):
         country = self.env["res.country"].browse(q.get("country", [])).exists()
         state = self.env["res.country.state"].browse(q.get("state", [])).exists()
         if ("country" in q and not country) or ("state" in q and (not state or state.country_id != country)):
-            raise ValueError("location")
+            raise InvalidFilter("location")
         allowed = set(cats.search(cd & Domain("id", "in", targets.public_categ_ids.ids)).ids)
         memberships = {p.id: allowed.intersection(p.public_categ_ids.ids) for p in targets}
         candidates = (targets.ids, list(allowed)) if focused and not branch_id else None
