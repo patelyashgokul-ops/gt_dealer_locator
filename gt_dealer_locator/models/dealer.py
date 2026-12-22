@@ -49,6 +49,7 @@ class Branch(models.Model):
     hours = fields.Char("Business hours")
     description = fields.Text("Public description")
     image = fields.Image(max_width=1024, max_height=1024)
+    thumbnail = fields.Image(related="image", max_width=320, max_height=320, store=True)
     coverage_ids = fields.One2many("gt.dealer.coverage", "branch_id")
     territory_ids = fields.One2many("gt.dealer.territory", "branch_id")
     availability_ids = fields.One2many("gt.dealer.availability", "branch_id")
@@ -297,6 +298,11 @@ class Availability(models.Model):
                 or (product.website_id and product.website_id != website) or not branch._covers(product, website)):
             return "unknown"
         report = self.search([("branch_id", "=", branch.id), ("product_id", "=", product.id)], limit=1)
-        if report and timedelta(0) <= now - report.verified_at < timedelta(days=website.sudo().gt_fresh_days):
+        return report._fresh_status(website, now)
+
+    def _fresh_status(self, website, now):
+        report = self
+        if report and report.verified_at and timedelta(0) <= now - report.verified_at < timedelta(days=website.sudo().gt_fresh_days):
             return report.status
         return "unknown"
+
