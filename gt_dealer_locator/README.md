@@ -45,6 +45,7 @@ CRM permissions combine global company restrictions with salesperson, team manag
 
 ## Validation
 
-Tests in tests/common.py and tests/test_dealer.py use Odoo TransactionCase. Run the project-root .test/dealer168/run.ps1 in Windows PowerShell with a fresh dealer168_ plus ten random hex digits as Db. Use Mode deps, then install and upgrade for the same disposable name. Use demo on a separate new database. Each mode writes a database-specific log. The suite is filtered with --test-tags=/gt_dealer_locator. P01-T01 and T30 are installation and upgrade operations. T02 through T29 and regression checks run inside Odoo.
+Tests in tests/common.py and tests/test_dealer.py use Odoo TransactionCase. Run the project-root .test/dealer168/run.ps1 in Windows PowerShell with a fresh the prefix dealer168 followed by an underscore and ten random hex digits as Db. Use Mode deps, then install and upgrade for the same disposable name. Use demo on a separate new database. Each mode writes a database-specific log. The suite is filtered with --test-tags=/gt_dealer_locator. P01-T01 and T30 are installation and upgrade operations. T02 through T29 and regression checks run inside Odoo.
 
 Optional demo data uses fictitious branches A, B and C approximately 2, 5 and 8 km north of (37, -119). A reports unavailable, B and C available. Additional records cover archived, draft, stale and category-only cases. Demo data is loaded only in demo mode.
+
