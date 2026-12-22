@@ -1,6 +1,6 @@
 # Dealer Locator & Lead Routing
 
-Golok Technology · 20.0.1.0.0 · Odoo 20 Community · OPL-1 · USD 89
+Golok Technology · 20.0.2.0.0 · Odoo 20 Community · OPL-1 · USD 89
 Support via patelyash.gokul@gmail.com
 
 ## Phase 01 operations
@@ -9,21 +9,33 @@ Install gt_dealer_locator from custom_addons. Both direct dependencies, website_
 
 Assign Dealer Manager or Dealer Coordinator under Sales in user access rights. Authorization covers all branches in the user's enabled companies. Coordinators read branch details and maintain reports through Product Availability. Managers also maintain coverage and territories, publish branches and configure websites. Branch deletion is disabled. Unpublish before archiving. Company and child ownership are fixed. Create another branch to move operations across companies.
 
-1. In Dealer Locator → Configuration, choose Configure for each website. Set freshness in days, optional radius in kilometres (zero leaves it unset), head office team and optional internal fallback user. Activation requires the team. A dedicated settings dialog writes only the five policy fields after checking the manager role and website company. It grants no general website editing rights. Activation stores a preference for Phase 02.
+1. In Dealer Locator → Configuration, choose Configure for each website. Set freshness in days, optional radius in kilometres (zero leaves it unset), head office team and optional internal fallback user. Activation requires the team. A dedicated settings dialog writes only the five policy fields after checking the manager role and website company. It grants no general website editing rights. Activation enables public discovery at /dealer-locator.
 2. Add a dealer branch and select an existing partner. A separate contact must share its commercial partner. Shared partners are allowed. Company-owned partners must match exactly, even when native parent-company rules permit broader visibility. Public display fields are a curated branch listing. Keep partner records authoritative for the underlying identity. Only expose public_email when show_email is enabled. Never return recipient_email, CRM assignments, verification users, notes or raw records to visitors.
 3. Enter allowed websites, public name, street, city, country and business phone. Configure private enquiry email, internal salesperson and sales team. Add an active positive coverage rule and an active territory before publishing. Coordinates are optional. Confirm both values explicitly, including valid zeroes. The internal _coordinates() returns None until confirmed.
 4. Save an availability report for a covered template. Creating, changing status or choosing Verify again records server UTC time and user. Editing notes alone preserves verification. Reports are retained when coverage is withdrawn and become ineffective. Remove dependencies before archiving a referenced product, team or partner.
 
 **Dealer-reported availability. Contact dealer to confirm.**
 
-## Phase 02 contract
+## Phase 02 discovery
 
 Resolve the website and its company from the trusted request environment. Require website activation, explicit branch membership, active publication and valid current routing. Check product.active, sale_ok, shared or same company, and native website publication in the selected website context. The website.published.multi.mixin computes website_published using is_published and website scope. Backend configuration may precede public catalog publication.
 
 - Call branch._covers(template, website) for capability. Active exact rules win. Otherwise use direct public_categ_ids membership only, filtered by website. Any matching exclusion wins ties. No matching rule means no coverage. Category membership never establishes availability.
 - Use any(rule._matches(country, state, city, postal_code) for rule in branch.territory_ids). Pass country and state records. All populated parts must match within one rule. Empty sets fail. City and postal code use uppercase and collapsed whitespace, preserving leading zeros.
 - Use env["gt.dealer.availability"]._effective_status(branch, template, website, now=None) after checking eligibility. The interval starts at verification and ends just before the configured age, seven days by default. Missing, excluded, future and expired reports resolve to unknown. Reports are template-level and independent of stock. No scheduled job is needed.
-- Rank only confirmed coordinates. Use a field allowlist to serialize public results. Phase 02 still needs the public matching engine, distance search and visitor interface.
+### Storefront
+
+Link to /dealer-locator from your website menu or use Find a Dealer on published product pages. Native /partners remains independent. Enable the locator separately on each website. Empty branch website lists grant no access. Product and category searches use the anonymous shop policy even for editors. Login-only shops expose no catalogue in the locator. The product chooser shows up to 100 names plus the current selection. Narrow the list using Product name and Search dealers, then select a product. Choose a country and submit to load its regions. A location with no matching service territory never qualifies through proximity alone.
+
+Search and profile pages use the same internal gt.dealer.matcher._match(site, params) implementation. Explicit template rules override direct category rules. Among applicable category rules any exclusion wins. Missing or inactive rules grant nothing. A category must have at least one supported public product, and available-only needs a fresh available report for at least one such product. Recommended sorts available first, then unknown, then unavailable. Distance, public name and ID break ties. Nearest skips the status preference. Name ordering uses case-folded public names and IDs. Page size defaults to 12 and caps at 24.
+
+Distance uses Haversine with a mean Earth radius of 6371.0088 km. Browser location requires an explicit click and a secure context. Coordinates are submitted in a CSRF-protected form, never in profile URLs. The configured default radius is editable after opting in. Clear it for unrestricted proximity. No reverse geocoding is performed. Directions opens Google Maps HTTPS /maps/dir/ with api=1 and a URL-encoded dealer destination only.
+
+### Access and deployment
+
+Dealer models retain staff-only access. After checking the website switch, private methods elevate for explicit company, website and publication domains and recheck the existing network invariants. Public templates receive projected scalar values and lists, with no routing references. The dedicated image endpoint rechecks the branch and re-encodes only the approved 320 px thumbnail. Responses use private no-store and no-referrer. Keep these routes out of shared caches. Limit request bodies and URL lengths at the proxy, exclude form data from logs and tune per-client throttling for searches and images separately based on observed traffic. Native browser navigation handles network errors and form resubmission.
+
+For Phase 03 call env["gt.dealer.matcher"]._validate_selection(site, branch_id, params) with the trusted current website, integer branch ID and string filters. Invalid inputs raise ValueError. The internal dictionary includes eligible, reason, branch, product, category, website, company, territory and availability. Require a matched territory for territory-based routing. Unspecified means browsing only. Never serialize this dictionary or reuse an earlier decision. Recheck on submission before any CRM action.
 
 ## Phase 03 CRM boundary
 
