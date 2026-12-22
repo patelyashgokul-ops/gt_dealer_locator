@@ -1,0 +1,16 @@
+id,name,model_id,group_id/id,operation,domain
+branch_company,Dealer branch companies,gt.dealer.branch,,crud,"[('company_id','in',company_ids)]"
+branch_coord,Coordinator branch,gt.dealer.branch,group_coordinator,r,
+branch_mgr,Manager branch,gt.dealer.branch,group_manager,cru,
+coverage_company,Dealer coverage companies,gt.dealer.coverage,,crud,"[('company_id','in',company_ids)]"
+coverage_coord,Coordinator coverage,gt.dealer.coverage,group_coordinator,r,
+coverage_mgr,Manager coverage,gt.dealer.coverage,group_manager,crud,
+territory_company,Dealer territory companies,gt.dealer.territory,,crud,"[('company_id','in',company_ids)]"
+territory_coord,Coordinator territory,gt.dealer.territory,group_coordinator,r,
+territory_mgr,Manager territory,gt.dealer.territory,group_manager,crud,
+availability_company,Dealer availability companies,gt.dealer.availability,,crud,"[('company_id','in',company_ids)]"
+availability_coord,Coordinator availability,gt.dealer.availability,group_coordinator,cru,
+availability_mgr,Manager availability,gt.dealer.availability,group_manager,crud,
+settings_company,Dealer settings companies,gt.dealer.settings,,crud,"[('company_id','in',company_ids)]"
+settings_mgr,Manager settings,gt.dealer.settings,group_manager,crud,
+dealer_website,Dealer website scope,website,group_coordinator,r,"[('company_id','in',company_ids)]"

@@ -1,0 +1,16 @@
+{
+    "name": "Dealer Locator & Lead Routing",
+    "summary": "Manage dealer branches, service areas, product coverage and reported availability",
+    "version": "20.0.1.0.0",
+    "author": "Golok Technology",
+    "support": "patelyash.gokul@gmail.com",
+    "category": "Sales/CRM",
+    "price": 89.0,
+    "currency": "USD",
+    "license": "OPL-1",
+    "depends": ["website_crm_partner_assign", "website_sale"],
+    "data": ["security/groups.xml", "security/ir.access.csv", "views/dealer.xml"],
+    "demo": ["data/demo.xml"],
+    "application": True,
+    "installable": True,
+}
