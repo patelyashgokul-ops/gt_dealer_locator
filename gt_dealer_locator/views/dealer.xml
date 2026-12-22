@@ -56,7 +56,9 @@
                 <header>
                     <button name="action_publish" type="object" string="Publish" class="btn-primary" invisible="published or not active" groups="gt_dealer_locator.group_manager"/>
                     <button name="action_unpublish" type="object" string="Unpublish" invisible="not published" groups="gt_dealer_locator.group_manager"/>
-                    <field name="published" readonly="1"/>
+                    <field name="published" invisible="1"/>
+                    <span class="badge text-bg-success ms-auto" invisible="not published">Published</span>
+                    <span class="badge text-bg-secondary ms-auto" invisible="published or not active">Draft</span>
                 </header>
                 <sheet>
                     <div class="oe_button_box" name="button_box">
