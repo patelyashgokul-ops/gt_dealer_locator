@@ -1,4 +1,8 @@
+import base64
 from datetime import timedelta
+from io import BytesIO
+
+from PIL import Image
 from unittest.mock import patch
 
 from odoo import Command, fields
@@ -12,6 +16,7 @@ class DiscoveryCase(DealerCase):
     @classmethod
     def setUpClass(cls):
         super().setUpClass()
+        cls.Branch.search([("published", "=", True), ("website_ids", "in", cls.site.ids)]).action_unpublish()
         cls.site.write(dict(gt_locator_enabled=True, gt_fallback_team_id=cls.team.id))
         cls.product.is_published = True
         cls.branch.action_publish()
@@ -145,6 +150,12 @@ class TestPublic(DiscoveryCase, HttpCase):
     def test_44_53_public(self):
         base = "/dealer-locator"
         path = f"{base}/dealer/{self.branch.id}"
+        stream = BytesIO()
+        Image.new("RGB", (400, 200), "blue").save(stream, "PNG")
+        self.branch.image = base64.b64encode(stream.getvalue())
+        image = self.url_open(path + "/image")
+        self.assertEqual(image.status_code, 200)
+        self.assertLessEqual(Image.open(BytesIO(image.content)).width, 320)
         self.branch.description = "<script>privateTest()</script>"
         for url in (base, path, base + "?product=" + str(self.product.id)):
             response = self.url_open(url)
@@ -166,8 +177,13 @@ class TestPublic(DiscoveryCase, HttpCase):
         self.assertEqual(self.url_open(base).status_code, 404)
 
     def test_47_cross_company(self):
+        team = self.env["crm.team"].create(dict(name="Remote", company_id=self.b.id))
+        self.manager.company_ids = [Command.link(self.b.id)]
         other = self.Branch.create(dict(self.vals, company_id=self.b.id, website_ids=[Command.set(self.other.ids)],
-                                        team_id=False, user_id=False))
+                                        team_id=team.id))
+        self.Area.create(dict(branch_id=other.id, country_id=self.country.id))
+        self.Rule.create(dict(self.line, branch_id=other.id))
+        other.action_publish()
         self.assertEqual(self.url_open(f"/dealer-locator/dealer/{other.id}").status_code, 404)
 
     def test_54_55_product_page(self):

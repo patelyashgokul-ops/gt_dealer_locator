@@ -56,7 +56,7 @@ class Branch(models.Model):
     hours = fields.Char("Business hours")
     description = fields.Text("Public description")
     image = fields.Image(max_width=1024, max_height=1024)
-    thumbnail = fields.Image(related="image", max_width=320, max_height=320, store=True)
+    thumbnail = fields.Image("Public thumbnail", related="image", max_width=320, max_height=320, store=True)
     coverage_ids = fields.One2many("gt.dealer.coverage", "branch_id")
     territory_ids = fields.One2many("gt.dealer.territory", "branch_id")
     availability_ids = fields.One2many("gt.dealer.availability", "branch_id")
@@ -200,8 +200,8 @@ class Coverage(models.Model):
     _rec_name = "branch_id"
 
     kind = fields.Selection([("product", "Product"), ("category", "Website category")], required=True, default="product")
-    product_id = fields.Many2one("product.template", ondelete="restrict")
-    category_id = fields.Many2one("product.public.category", ondelete="restrict")
+    product_id = fields.Many2one("product.template", index=True, ondelete="restrict")
+    category_id = fields.Many2one("product.public.category", index=True, ondelete="restrict")
     supported = fields.Boolean(default=True, help="Clear to explicitly exclude the target.")
     active = fields.Boolean(default=True)
     _product = models.Constraint("UNIQUE(branch_id, product_id)", "Duplicate product rule.")

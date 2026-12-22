@@ -105,26 +105,32 @@ class Matcher(models.AbstractModel):
 
     def _options(self, site, q):
         products, categories, pd, cd = self._catalog(site)
+        visible = pd
         if q.get("keyword"):
             pd &= Domain("name", "ilike", q["keyword"])
         choices = products.search(pd, order="name, id", limit=100)
         if q.get("product"):
-            choices |= products.search(self._catalog(site)[2] & Domain("id", "=", q["product"]))
-        cats = categories.search(cd & Domain("product_tmpl_ids", "any", self._catalog(site)[2]),
+            choices |= products.search(visible & Domain("id", "=", q["product"]))
+        cats = categories.search(cd & Domain("product_tmpl_ids", "any", visible),
                                  order="name, id", limit=200)
         if q.get("category"):
             cats |= categories.search(cd & Domain("id", "=", q["category"])
-                                      & Domain("product_tmpl_ids", "any", self._catalog(site)[2]))
+                                      & Domain("product_tmpl_ids", "any", visible))
         countries = self.env["res.country"].search([], order="name")
         states = self.env["res.country.state"].search([("country_id", "=", q.get("country") or False)])
         return {key: [(x.id, x.name) for x in records] for key, records in (
             ("product", choices), ("category", cats), ("country", countries), ("state", states))}
 
-    def _branches(self, site, branch_id=None):
+    def _branches(self, site, branch_id=None, candidates=None):
         domain = [("company_id", "=", site.company_id.id), ("website_ids", "in", site.ids),
                   ("published", "=", True), ("active", "=", True)]
         if branch_id is not None:
             domain.append(("id", "=", branch_id))
+        if candidates is not None:
+            domain.append(("coverage_ids", "any", [
+                ("active", "=", True), ("supported", "=", True), "|",
+                ("product_id", "in", candidates[0]), ("category_id", "in", candidates[1]),
+            ]))
         return self.env["gt.dealer.branch"].sudo().with_context(active_test=False).search(domain, order="id")
 
     def _validate_selection(self, site, branch_id, params):
@@ -169,11 +175,14 @@ class Matcher(models.AbstractModel):
         state = self.env["res.country.state"].browse(q.get("state", [])).exists()
         if ("country" in q and not country) or ("state" in q and (not state or state.country_id != country)):
             raise ValueError("location")
-        branches = self._branches(site, branch_id)
-        if not branches:
-            return finish("dealer_unavailable")
         allowed = set(cats.search(cd & Domain("id", "in", targets.public_categ_ids.ids)).ids)
         memberships = {p.id: allowed.intersection(p.public_categ_ids.ids) for p in targets}
+        candidates = (targets.ids, list(allowed)) if focused and not branch_id else None
+        branches = self._branches(site, branch_id, candidates)
+        if not branches:
+            if candidates:
+                return finish("product_not_supported" if "product" in q else "category_not_supported")
+            return finish("dealer_unavailable")
         now = fields.Datetime.now()
         rows = []
         stages = set()
