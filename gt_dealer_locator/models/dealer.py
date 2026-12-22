@@ -18,6 +18,13 @@ def normalized(value):
     return " ".join((value or "").upper().split()) or False
 
 
+def covers(exact, groups, product_id, categories):
+    if product_id in exact:
+        return exact[product_id]
+    applicable = categories.intersection(groups)
+    return bool(applicable) and all(groups[c] for c in applicable)
+
+
 class Branch(models.Model):
     _name = "gt.dealer.branch"
     _description = "Dealer Branch"
@@ -77,11 +84,11 @@ class Branch(models.Model):
     def _covers(self, product, website=None):
         self.ensure_one()
         rules = self.coverage_ids.filtered("active")
-        exact = rules.filtered(lambda r: r.product_id == product)
-        matches = exact or rules.filtered(lambda r: r.category_id in product.public_categ_ids and (
+        exact = {r.product_id.id: r.supported for r in rules if r.product_id}
+        groups = {r.category_id.id: r.supported for r in rules if r.category_id and (
             not r.category_id.website_id or r.category_id.website_id == website
-            or (not website and (not product.website_id or product.website_id == r.category_id.website_id))))
-        return bool(product.active and product.sale_ok and matches and all(matches.mapped("supported")))
+            or (not website and (not product.website_id or product.website_id == r.category_id.website_id)))}
+        return product.active and product.sale_ok and covers(exact, groups, product.id, set(product.public_categ_ids.ids))
 
     def _validate_network(self):
         for b in self.sudo().with_context(active_test=False):

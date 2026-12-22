@@ -1,0 +1,176 @@
+<odoo>
+    <template id="find_dealer" inherit_id="website_sale.product">
+        <xpath expr="//*[@id='product_details']" position="inside">
+            <div class="my-3" t-if="request.env['gt.dealer.matcher']._link(website, product)">
+                <a class="btn btn-outline-primary" t-attf-href="/dealer-locator?product={{product.id}}">
+                    <i class="fa fa-map-marker me-2" aria-hidden="true"/>Find a Dealer
+                </a>
+                <small class="d-block mt-2">Dealer availability applies to the product template, across all variants.</small>
+            </div>
+        </xpath>
+    </template>
+
+    <template id="status">
+        <span t-attf-class="gt_status gt_{{status}}">
+            <t t-if="status == 'available'">Reported Available</t>
+            <t t-elif="status == 'unavailable'">Reported Unavailable</t>
+            <t t-else="">Contact Dealer to Confirm</t>
+        </span>
+        <small t-if="date" class="d-block mt-1">Verified <t t-out="date"/> UTC</small>
+    </template>
+
+    <template id="card">
+        <article class="gt_card">
+            <div class="d-flex align-items-center gap-3">
+                <div class="gt_icon"><i class="fa fa-building-o" aria-hidden="true"/>
+                    <img t-if="row['image']" t-att-src="row['image']" t-att-alt="row['name']" loading="lazy"/>
+                </div>
+                <div>
+                    <h2 class="h5 mb-1" t-out="row['name']"/>
+                    <small t-if="row['matched']">Serves your area</small>
+                    <small t-elif="not profile">Service area unconfirmed</small>
+                </div>
+            </div>
+            <address t-out="row['address']"/>
+            <div t-if="q.get('origin')">
+                <t t-if="row['km'] is not None">Approximate straight-line distance <strong><t t-out="row['km']"/> km</strong></t>
+                <t t-else="">Distance unavailable</t>
+            </div>
+            <div t-if="label" class="gt_report">
+                <strong class="d-block mb-2" t-out="label"/>
+                <t t-if="q.get('product')" t-call="gt_dealer_locator.status">
+                    <t t-set="status" t-value="row['status']"/><t t-set="date" t-value="row['date']"/>
+                </t>
+                <t t-else="">Supports selected category.
+                    <span t-if="row['status']=='available'">Some products reported available.</span>
+                    <span t-else="">Contact dealer to confirm availability.</span>
+                </t>
+            </div>
+            <t t-if="profile">
+                <div class="gt_text" t-out="row['description']"/>
+                <div t-if="row['hours']"><strong>Business hours</strong> <t t-out="row['hours']"/></div>
+                <div t-if="row['email']" t-out="row['email']"/>
+            </t>
+            <div class="mt-auto"><i class="fa fa-phone me-2" aria-hidden="true"/><t t-out="row['phone']"/></div>
+            <div class="d-flex gap-2 flex-wrap align-items-center">
+                <a t-if="not profile" class="btn gt_primary" t-att-href="row['profile']">View Dealer</a>
+                <a class="btn gt_secondary" t-att-href="row['directions']" target="_blank" rel="noopener noreferrer">Get Directions <i class="fa fa-external-link" aria-hidden="true"/></a>
+            </div>
+        </article>
+    </template>
+
+    <template id="pager">
+        <nav t-if="pages &gt; 1" aria-label="Dealer results" class="d-flex align-items-center justify-content-center gap-3 my-4">
+            <button t-if="q['page'] &gt; 1" class="btn gt_secondary" name="page" t-att-value="q['page']-1">Previous</button>
+            <span>Page <t t-out="q['page']"/> of <t t-out="pages"/></span>
+            <button t-if="q['page'] &lt; pages" class="btn gt_secondary" name="page" t-att-value="q['page']+1">Next</button>
+        </nav>
+    </template>
+
+    <template id="directory" name="Dealer locator">
+        <t t-call="website.layout">
+            <t t-set="additional_title">Find Your Nearest Dealer</t>
+            <main id="wrap" class="gt_locator">
+                <header class="gt_hero"><div class="container">
+                    <h1>Find Your Nearest Dealer</h1>
+                    <p>Find authorized dealers for the products you need.</p>
+                </div></header>
+                <div class="container gt_body">
+                    <div t-if="reason=='disabled'" class="gt_panel">Dealer locator is currently disabled. <a href="/">Return home</a></div>
+                    <form t-else="" action="/dealer-locator" method="post" autocomplete="off">
+                        <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
+                        <input type="hidden" name="size" t-att-value="q.get('size',12)"/>
+                        <div class="gt_panel">
+                            <div class="gt_fields">
+                                <label>Product name
+                                    <input class="form-control" name="keyword" maxlength="100" placeholder="Narrow product choices" t-att-value="q.get('keyword')"/>
+                                </label>
+                                <t t-foreach="options" t-as="key">
+                                    <label>
+                                        <t t-if="key=='product'">Product</t>
+                                        <t t-elif="key=='category'">Product category</t>
+                                        <t t-elif="key=='country'">Country</t>
+                                        <t t-else="">State or region</t>
+                                        <select class="form-select" t-att-name="key">
+                                            <option value="">Any</option>
+                                            <option t-foreach="options[key]" t-as="choice" t-att-value="choice[0]" t-att-selected="choice[0]==q.get(key)" t-out="choice[1]"/>
+                                        </select>
+                                    </label>
+                                </t>
+                                <label>City<input class="form-control" name="city" maxlength="100" t-att-value="q.get('city')"/></label>
+                                <label>Postal code<input class="form-control" name="postal" maxlength="100" t-att-value="q.get('postal')"/></label>
+                                <label>Sort by<select class="form-select" name="sort">
+                                    <option value="recommended">Recommended</option>
+                                    <option value="nearest" t-att-selected="q.get('sort')=='nearest'">Nearest</option>
+                                    <option value="name" t-att-selected="q.get('sort')=='name'">Dealer name</option>
+                                </select></label>
+                            </div>
+                            <small>Search to refresh product choices and regions for your country. Select a product or category to filter by availability.</small>
+                            <div class="gt_controls">
+                                <label><input type="checkbox" name="available" value="1" t-att-checked="q.get('available')"/> Reported available only</label>
+                                <input type="hidden" name="lat" t-att-value="q.get('lat','')"/>
+                                <input type="hidden" name="lon" t-att-value="q.get('lon','')"/>
+                                <button class="btn gt_secondary gt_geo" type="button"><i class="fa fa-crosshairs me-1" aria-hidden="true"/>Use my location</button>
+                                <label class="gt_radius" t-att-hidden="not q.get('origin')">Radius (km)
+                                    <input class="form-control" type="number" step="any" min="0.001" max="20100" name="radius" placeholder="Any" t-att-disabled="not q.get('origin')" t-att-value="q.get('radius','')" t-att-data-default="default_radius"/>
+                                </label>
+                                <button class="btn gt_primary ms-md-auto" type="submit">Search dealers</button>
+                                <a href="/dealer-locator">Clear filters</a>
+                            </div>
+                            <div role="status" class="gt_notice"><t t-if="q.get('origin')">Location enabled for proximity only.</t></div>
+                        </div>
+                        <div class="gt_summary" aria-live="polite">
+                            <h2 class="h4"><t t-out="total"/> dealers <t t-if="label">for <t t-out="label"/></t></h2>
+                            <p>Dealer-reported availability. Contact dealer to confirm.</p>
+                        </div>
+                        <div class="gt_cards" t-if="rows">
+                            <t t-foreach="rows" t-as="row" t-call="gt_dealer_locator.card"/>
+                        </div>
+                        <div t-else="" role="alert" class="gt_panel">
+                            <p t-if="reason=='invalid'">Check the filters. Use a matching country and region, and choose a product or category for available-only results.</p>
+                            <p t-elif="reason=='product_not_visible'">This product or category is unavailable or the selection does not match. Select another product.</p>
+                            <p t-elif="reason=='availability_not_confirmed'">No fresh reports of availability. Uncheck reported available only to include unknown availability.</p>
+                            <p t-elif="reason=='location_incomplete'">Add more location details to confirm service coverage.</p>
+                            <p t-elif="reason=='territory_not_matched'">No dealer serves this area. Change your location.</p>
+                            <p t-elif="reason=='radius'">No eligible dealer within this radius. Try a larger radius.</p>
+                            <p t-elif="reason=='eligible'">No results on this page.</p>
+                            <p t-else="">No matching dealers. Try a different product or category.</p>
+                            <a href="/dealer-locator">Clear filters</a>
+                        </div>
+                        <t t-call="gt_dealer_locator.pager"/>
+                    </form>
+                </div>
+            </main>
+        </t>
+    </template>
+
+    <template id="profile" name="Dealer profile">
+        <t t-call="website.layout">
+            <t t-set="row" t-value="rows[0]"/>
+            <t t-set="additional_title" t-value="row['name']"/>
+            <main id="wrap" class="gt_locator">
+                <header class="gt_hero"><div class="container"><h1 t-out="row['name']"/>
+                    <a t-att-href="back">← Back to dealer search</a>
+                </div></header>
+                <div class="container gt_body">
+                    <div class="gt_profile">
+                        <t t-call="gt_dealer_locator.card"/>
+                        <div class="gt_panel">
+                            <h2 class="h4">Supported products</h2>
+                            <p>Dealer-reported availability. Contact dealer to confirm.</p>
+                            <div t-foreach="items" t-as="item" class="gt_item">
+                                <strong t-out="item[0]"/>
+                                <t t-call="gt_dealer_locator.status"><t t-set="status" t-value="item[1]"/><t t-set="date" t-value="item[2]"/></t>
+                            </div>
+                            <p t-if="not items">Contact this dealer for product details.</p>
+                            <form method="get">
+                                <input t-foreach="['product','category']" t-as="key" t-if="q.get(key)" type="hidden" t-att-name="key" t-att-value="q[key]"/>
+                                <t t-call="gt_dealer_locator.pager"/>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+            </main>
+        </t>
+    </template>
+</odoo>
