@@ -1,4 +1,3 @@
-import base64
 from io import BytesIO
 from urllib.parse import urlencode
 
@@ -82,10 +81,11 @@ class Locator(http.Controller):
             return missing()
         try:
             branch._validate_network()
-            with Image.open(BytesIO(base64.b64decode(branch.thumbnail))) as source:
+            with branch.thumbnail.open() as stream, Image.open(stream) as source:
                 output = BytesIO()
                 source.convert("RGB").save(output, "JPEG", quality=88)
         except (ValidationError, UnidentifiedImageError, OSError):
             return missing()
         return secure(request.make_response(output.getvalue(), headers=[("Content-Type", "image/jpeg")]))
+
 

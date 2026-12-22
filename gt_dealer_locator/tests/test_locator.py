@@ -1,4 +1,4 @@
-import base64
+from odoo.tools.binary import BinaryBytes
 import logging
 from time import perf_counter
 from datetime import timedelta
@@ -172,7 +172,7 @@ class TestPublic(DiscoveryCase, HttpCase):
         path = f"{base}/dealer/{self.branch.id}"
         stream = BytesIO()
         Image.new("RGB", (400, 200), "blue").save(stream, "PNG")
-        self.branch.image = base64.b64encode(stream.getvalue())
+        self.branch.image = BinaryBytes(stream.getvalue())
         image = self.url_open(path + "/image")
         self.assertEqual(image.status_code, 200)
         self.assertLessEqual(Image.open(BytesIO(image.content)).width, 320)
@@ -181,6 +181,9 @@ class TestPublic(DiscoveryCase, HttpCase):
             response = self.url_open(url)
             self.assertEqual(response.status_code, 200)
             self.assertIn("Central", response.text)
+            if url != base:
+                self.assertIn("Reported Available", response.text)
+                self.assertIn("Verified", response.text)
             self.assertIn("https://www.google.com/maps/dir/", response.text)
             for secret in ("desk@example.invalid", "Dealer desk", "<script>privateTest()", "recipient_email"):
                 self.assertNotIn(secret, response.text)
@@ -228,4 +231,6 @@ class TestPublic(DiscoveryCase, HttpCase):
         self.assertEqual(response.status_code, 200)
         self.assertIn(f"/dealer-locator?product={self.product.id}", response.text)
         self.assertIn("across all variants", response.text)
+
+
 

@@ -22,7 +22,10 @@
     <template id="card">
         <article class="gt_card">
             <div class="d-flex align-items-center gap-3">
-                <div class="gt_icon"><i class="fa fa-building-o" aria-hidden="true"/>
+                <div class="gt_icon"><svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M3 10v11h18V10M2 8l2-5h16l2 5a2.5 2.5 0 0 1-5 0 2.5 2.5 0 0 1-5 0 2.5 2.5 0 0 1-5 0 2.5 2.5 0 0 1-5 0Z"/>
+                        <path d="M7 8l1-5m4 5V3m5 5-1-5M7 21v-7h4v7m3-7h4v3h-4z"/>
+                    </svg>
                     <img t-if="row['image']" t-att-src="row['image']" t-att-alt="row['name']" loading="lazy"/>
                 </div>
                 <div>
@@ -38,8 +41,9 @@
             </div>
             <div t-if="label" class="gt_report">
                 <strong class="d-block mb-2" t-out="label"/>
-                <t t-if="q.get('product')" t-call="gt_dealer_locator.status">
+                <t t-if="q.get('product')">
                     <t t-set="status" t-value="row['status']"/><t t-set="date" t-value="row['date']"/>
+                    <t t-call="gt_dealer_locator.status"/>
                 </t>
                 <t t-else="">Supports selected category.
                     <span t-if="row['status']=='available'">Some products reported available.</span>
@@ -160,7 +164,8 @@
                             <p>Dealer-reported availability. Contact dealer to confirm.</p>
                             <div t-foreach="items" t-as="item" class="gt_item">
                                 <strong t-out="item[0]"/>
-                                <t t-call="gt_dealer_locator.status"><t t-set="status" t-value="item[1]"/><t t-set="date" t-value="item[2]"/></t>
+                                <t t-set="status" t-value="item[1]"/><t t-set="date" t-value="item[2]"/>
+                                <t t-call="gt_dealer_locator.status"/>
                             </div>
                             <p t-if="not items">Contact this dealer for product details.</p>
                             <form method="get">
@@ -174,3 +179,4 @@
         </t>
     </template>
 </odoo>
+
