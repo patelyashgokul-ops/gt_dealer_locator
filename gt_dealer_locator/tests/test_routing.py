@@ -187,6 +187,51 @@ class TestRouting(RoutingCase):
         with self.assertRaises(AccessError):
             self.leads.with_context(default_gt_reference='x').create(dict(name='Fake'))
 
+    def test_native_forward_denied(self):
+        lead = self.accept(self.payload())
+        wizard = self.env['crm.lead.forward.to.partner'].create({
+            'partner_id': self.partner.id,
+            'assignation_lines': [Command.create({'lead_id': lead.id})]})
+        with self.assertRaises(AccessError):
+            wizard.action_forward()
+        with self.assertRaises(AccessError):
+            lead.assign_partner(self.partner.id)
+        self.assertFalse(lead.partner_assigned_id)
+
+    def test_cross_company_and_website_transfer(self):
+        lead = self.accept(self.payload())
+        change = self.service.with_user(self.manager)._manage
+        team = self.env['crm.team'].create(dict(company_id=self.b.id, name='Remote'))
+        self.other.write(dict(gt_locator_enabled=True, gt_fallback_team_id=team.id))
+        query = self.payload()
+        query['token'] = self.service._token(self.other, 'session', query)
+        with self.assertRaises(ValidationError):
+            self.service._accept(self.other, 'session', query)
+        sibling = self.env['website'].create(dict(name='Sibling site', company_id=self.a.id))
+        self.north.website_ids = [Command.set(sibling.ids)]
+        self.publish_north()
+        with self.assertRaises(ValidationError):
+            change(lead, 1, target=self.north, reason='Change', evidence='Ticket')
+        change(lead, 1, reason='Internal review')
+        self.assertEqual(lead.gt_state, 'head_office')
+        self.assertFalse(lead.gt_branch_id or lead.gt_mail_id)
+
+    def test_change_after_form(self):
+        data = self.payload()
+        self.branch.action_unpublish()
+        self.branch.active = False
+        with self.assertRaises(ValidationError):
+            self.accept(data)
+        self.assertFalse(self.leads.search([('gt_original_id', '=', self.branch.id)]))
+
+    def test_missing_mail(self):
+        lead = self.accept(self.payload())
+        lead.gt_mail_id.unlink()
+        lead.invalidate_recordset()
+        self.assertEqual(lead.gt_notification, 'uncertain')
+        with self.assertRaises(ValidationError):
+            self.service.with_user(self.manager)._manage(lead, 1, retry=True)
+
     def test_crm(self):
         lead = self.accept(self.payload())
         other = self.leads.create(dict(name='Unrelated'))

@@ -77,11 +77,11 @@ class Routing(models.AbstractModel):
             # Shared locks allow simultaneous enquiries. A concurrent update
             # to a row read by the matcher forces a transaction retry under
             # PostgreSQL repeatable read. Newly inserted rules are not locked.
-            records = [site, team, owner]
+            records = []
             if branch:
                 records.extend((branch, branch.partner_id, branch.territory_ids,
                                 branch.coverage_ids, branch.availability_ids))
-            records.extend([selection['product'], selection['category']])
+            records.extend([site, team, owner, selection['product'], selection['category']])
             for rows in records:
                 if rows:
                     self.env.cr.execute(SQL('SELECT id FROM %s WHERE id IN %s ORDER BY id FOR SHARE',
@@ -237,6 +237,10 @@ class Routing(models.AbstractModel):
                 raise ValidationError(_('Retry requires a confirmed failure and unchanged destination.'))
             lead._event('retry')
             if mail:
+                sender = address(lead.company_id.email)
+                if not sender:
+                    raise ValidationError(_('Configure the company sender before retrying.'))
+                mail.email_from = sender
                 mail.action_retry()
                 lead.gt_attempt = fields.Datetime.now()
                 lead._event('queued')
@@ -329,7 +333,9 @@ class Lead(models.Model):
             domain |= Domain('gt_failure', '=', False) & Domain('gt_mail_id', '=', False)
         # Only the inner status predicate reads private mail fields. The outer
         # lead search retains the caller's CRM record rules.
-        return Domain('id', 'in', self.sudo()._search(Domain('gt_state', '=', 'assigned') & domain))
+        assigned = Domain('gt_state', '=', 'assigned')
+        result = Domain('id', 'in', self.sudo()._search(assigned & domain))
+        return result | ~assigned if 'internal' in statuses else result
 
     def _event(self, event, reason='', evidence=''):
         actor = self.env.uid if self.env.context.get('gt_manager_action') else '-'
@@ -346,7 +352,7 @@ class Lead(models.Model):
 
     @api.model_create_multi
     def create(self, vals_list):
-        if not self._gt_internal() and (any(k.startswith('default_gt_') and k[8:] in self._fields
+        if not self._gt_internal() and (any(k.startswith('default_gt_') and k[8:] in Lead.__dict__
                                             for k in self.env.context) or
                 any(any(k.startswith('gt_') and k in Lead.__dict__ for k in vals) for vals in vals_list)):
             raise AccessError(_('Use the enquiry service.'))
@@ -366,6 +372,11 @@ class Lead(models.Model):
             raise ValidationError(_('Keep dealer enquiries separate to preserve consent and history.'))
         return super()._merge_opportunity(*args, **kwargs)
 
+    def assign_partner(self, partner_id=False):
+        if any(self.mapped('gt_reference')):
+            raise AccessError(_('Use the dealer enquiry workflow for reseller assignment.'))
+        return super().assign_partner(partner_id)
+
     def action_gt_manage(self):
         self.ensure_one()
         self.check_access('write')
@@ -374,6 +385,16 @@ class Lead(models.Model):
         wizard = self.env['gt.dealer.change'].create(dict(lead_id=self.id, version=self.gt_version))
         return dict(type='ir.actions.act_window', res_model=wizard._name, res_id=wizard.id,
                     views=[(False, 'form')], target='new', name=_('Manage enquiry'))
+
+
+class Forward(models.TransientModel):
+    _inherit = 'crm.lead.forward.to.partner'
+
+    def action_forward(self):
+        # Native forwarding prepares mail before writing the assigned partner.
+        if any(self.assignation_lines.lead_id.mapped('gt_reference')):
+            raise AccessError(_('Dealer enquiries cannot be forwarded through the reseller wizard.'))
+        return super().action_forward()
 
 
 class Change(models.TransientModel):
