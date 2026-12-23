@@ -206,7 +206,9 @@
             <list>
                 <field name="branch_id"/>
                 <field name="product_id"/>
-                <field name="status" widget="badge" decoration-success="status == 'available'" decoration-danger="status == 'unavailable'"/>
+                <field name="status" string="Reported"/>
+                <field name="health" widget="badge" decoration-warning="health in ('unsupported','stale','missing')"/>
+                <field name="effective"/>
                 <field name="verified_at"/>
                 <field name="verified_by"/>
                 <button type="object" name="action_verify" string="Verify again" icon="fa-check"/>
@@ -319,7 +321,15 @@
             <search>
                 <field name="branch_id"/>
                 <field name="product_id"/>
-                <filter name="available" string="Reported available" domain="[('status','=','available')]"/>
+                <filter name="available" string="Fresh available" domain="[('health','=','available')]"/>
+                <filter name="unavailable" string="Fresh unavailable" domain="[('health','=','unavailable')]"/>
+                <filter name="unknown" string="Unknown" domain="[('health','=','unknown')]"/>
+                <filter name="stale" string="Stale" domain="[('health','=','stale')]"/>
+                <filter name="missing" string="Missing verification" domain="[('health','=','missing')]"/>
+                <filter name="unsupported" string="Unsupported product" domain="[('health','=','unsupported')]"/>
+                <separator/>
+                <filter name="inactive" string="Inactive dealer" domain="[('branch_id.active','=',False)]"/>
+                <filter name="unpublished" string="Unpublished dealer" domain="[('branch_id.published','=',False)]"/>
                 <group>
                     <filter name="by_branch_id" string="Branch" context="{'group_by':'branch_id'}"/>
                     <filter name="by_status" string="Status" context="{'group_by':'status'}"/>

@@ -60,7 +60,10 @@ class Routing(models.AbstractModel):
             return False
         return True
 
-    def _resolve(self, site, query, submit=True):
+    def _recipient_key(self, branch):
+        return self._sign('recipient', (branch.id, branch.partner_id.id, address(branch.recipient_email)))
+
+    def _resolve(self, site, query, submit=True, lock=True):
         site = site.sudo()
         params = query.copy()
         dealer = params.pop('dealer', '')
@@ -73,7 +76,7 @@ class Routing(models.AbstractModel):
             raise ValidationError(_('Check the service location or select another destination.'))
         branch = selection['branch']
         team, owner = self._destination(site, branch)
-        if submit:
+        if submit and lock:
             # Shared locks allow simultaneous enquiries. A concurrent update
             # to a row read by the matcher forces a transaction retry under
             # PostgreSQL repeatable read. Newly inserted rules are not locked.
@@ -172,6 +175,7 @@ class Routing(models.AbstractModel):
         version = lead.gt_version + 1
         lead.write(dict(gt_branch_id=branch.id if branch else False,
                         gt_state='assigned' if branch else 'head_office', gt_version=version,
+                        gt_recipient_key=self._recipient_key(branch) if branch else False,
                         gt_reason=reason, gt_routed=fields.Datetime.now(), team_id=team.id,
                         user_id=owner.id, gt_attempt=False, gt_mail_id=False, gt_failure=False))
         if (lead.company_id != lead.gt_site_id.company_id or lead.user_id != owner or
@@ -233,7 +237,8 @@ class Routing(models.AbstractModel):
             raise ValidationError(_('Review transport records before changing this routing.'))
         if retry:
             if (status != 'failed' or not branch or owner != lead.user_id or team != lead.team_id
-                    or (mail and not mail._gt_current())):
+                    or (mail and not mail._gt_current())
+                    or (not mail and lead.gt_recipient_key != self._recipient_key(branch))):
                 raise ValidationError(_('Retry requires a confirmed failure and unchanged destination.'))
             lead._event('retry')
             if mail:
@@ -342,35 +347,48 @@ class Lead(models.Model):
                 status = {'outgoing': 'queued', 'sent': 'sent', 'cancel': 'cancelled'}.get(mail.state, 'uncertain')
             lead.gt_notification = status
 
-    def _gt_search_delivery(self, operator, value):
+    gt_recipient_key = fields.Char(copy=False, groups=PRIVATE)
+    gt_review = fields.Boolean('Routing review required', compute='_compute_gt_review',
+                               search='_search_gt_review', groups=STAFF)
+    gt_issue = fields.Char('Notification issue', compute='_compute_gt_issue', groups=STAFF)
+
+    @api.depends('gt_notification', 'gt_failure')
+    def _compute_gt_issue(self):
+        for lead in self:
+            lead.gt_issue = lead.gt_failure or {
+                'failed': _('Check sender and recipient addresses.'),
+                'cancelled': _('Check destination and routing eligibility.'),
+                'uncertain': _('Verify transport history before further contact.'),
+            }.get(lead.gt_notification, False)
+
+    def _gt_route_valid(self, lock=True):
+        self.ensure_one()
+        if not self.gt_selection or self.company_id != self.gt_site_id.company_id:
+            return False
+        branch = self.gt_branch_id
+        service = self.env['gt.dealer.routing.service']
+        query = dict(self.gt_selection, dealer=str(branch.id) if branch else '')
+        try:
+            selected, _, team, owner = service._resolve(self.gt_site_id, query, lock=lock)
+        except (InvalidFilter, ValidationError, AccessError):
+            return False
+        return (team == self.team_id and owner == self.user_id
+                and (not branch or selected['branch'] == branch and (
+                    self.gt_mail_id._gt_current() if self.gt_mail_id else
+                    self.gt_recipient_key == service._recipient_key(branch))))
+
+    def _compute_gt_review(self):
+        for lead in self:
+            lead.gt_review = lead.gt_outcome == 'open' and not lead.sudo()._gt_route_valid(lock=False)
+
+    def _search_gt_review(self, operator, value):
         if operator != 'in':
             return NotImplemented
-        from odoo.fields import Domain
-        # Derive a predicate on native mail IDs without requiring CRM staff to
-        # have access to the mail administration interface.
-        statuses = set(value)
-        mail = self.env['mail.mail'].sudo()
-        failures = Domain('state', '=', 'exception') & Domain('failure_type', 'in', [
-            'mail_email_missing', 'mail_email_invalid', 'mail_from_missing', 'mail_from_invalid'])
-        predicates = {
-            'queued': Domain('state', '=', 'outgoing'),
-            'sent': Domain('state', '=', 'sent'),
-            'cancelled': Domain('state', '=', 'cancel'),
-            'failed': failures,
-        }
-        predicates['uncertain'] = ~Domain.OR(predicates.values())
-        query = mail._search(Domain('gt_enquiry_id', '!=', False) &
-                             Domain.OR([d for k, d in predicates.items() if k in statuses]))
-        domain = Domain('gt_mail_id', 'in', query)
-        if 'failed' in statuses:
-            domain |= Domain('gt_failure', '!=', False)
-        if 'uncertain' in statuses:
-            domain |= Domain('gt_failure', '=', False) & Domain('gt_mail_id', '=', False)
-        # Only the inner status predicate reads private mail fields. The outer
-        # lead search retains the caller's CRM record rules.
-        assigned = Domain('gt_state', '=', 'assigned')
-        result = Domain('id', 'in', self.sudo()._search(assigned & domain))
-        return result | ~assigned if 'internal' in statuses else result
+        if True in value and False in value:
+            return []
+        # Apply caller rules before inspecting private routing configuration.
+        leads = self.search([('gt_outcome', '=', 'open')])
+        return [('id', 'in' if True in value else 'not in', leads.filtered('gt_review').ids)]
 
     def _event(self, event, reason='', evidence=''):
         actor = self.env.uid if self.env.context.get('gt_manager_action') else '-'
@@ -401,6 +419,11 @@ class Lead(models.Model):
             if keys and any(r.gt_reference and any(r[k].id != vals[k] for k in keys) for r in self.sudo()):
                 raise AccessError(_('Use Reassign Dealer for routed enquiries.'))
         return super().write(vals)
+
+    def _assert_portal_write_access(self):
+        if not self.env.su:
+            self.check_access('read')
+        return super()._assert_portal_write_access()
 
     def _merge_opportunity(self, *args, **kwargs):
         if any(self.mapped('gt_reference')):
@@ -468,6 +491,8 @@ class DealerMail(models.Model):
     def _gt_current(self):
         lead = self.gt_enquiry_id
         return (lead.gt_mail_id == self and lead.gt_version == self.gt_revision
+                and (not lead.gt_recipient_key or lead.gt_recipient_key ==
+                     self.env['gt.dealer.routing.service']._recipient_key(lead.gt_branch_id))
                 and self.email_to == address(lead.gt_branch_id.recipient_email)
                 and not (self.recipient_ids or self.recipient_cc_ids or self.email_cc)
                 and lead.company_id == lead.gt_site_id.company_id)

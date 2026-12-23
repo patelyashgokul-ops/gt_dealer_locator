@@ -37,7 +37,7 @@
             <field name="gt_verified" readonly="1"/>
             <field name="gt_notification" readonly="1"/>
             <field name="gt_attempt" readonly="1"/>
-            <field name="gt_failure" readonly="1"/></group></group>
+            <field name="gt_issue"/><field name="gt_review"/><field name="gt_outcome"/></group></group>
           <separator string="Routing history (UTC)"/><field name="gt_history" readonly="1"/>
         </page>
       </xpath>
@@ -71,13 +71,13 @@
   </record>
   <record id="enquiries_0" model="ir.actions.act_window">
     <field name="name">Dealer Enquiries</field><field name="res_model">crm.lead</field>
-    <field name="view_mode">list,form</field><field name="search_view_id" ref="crm.view_crm_case_leads_filter"/>
+    <field name="view_mode">list,form</field><field name="context">{'active_test': False}</field>
     <field name="domain">[('gt_reference','!=',False)]</field>
   </record>
   <menuitem id="menu_enquiries_0" parent="menu_root" action="enquiries_0" sequence="14" groups="sales_team.group_sale_salesman"/>
   <record id="enquiries_1" model="ir.actions.act_window">
-    <field name="name">Head Office Enquiries</field><field name="res_model">crm.lead</field>
-    <field name="view_mode">list,form</field><field name="search_view_id" ref="crm.view_crm_case_leads_filter"/>
+    <field name="name">Unassigned Enquiries</field><field name="res_model">crm.lead</field>
+    <field name="view_mode">list,form</field><field name="context">{'active_test': False}</field>
     <field name="domain">[('gt_state','=','head_office')]</field>
   </record>
   <menuitem id="menu_enquiries_1" parent="menu_root" action="enquiries_1" sequence="15" groups="sales_team.group_sale_salesman"/>

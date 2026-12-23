@@ -35,6 +35,11 @@ class Website(models.Model):
     def write(self, vals):
         if set(POLICY).intersection(vals):
             self._check_policy_access()
+        if "company_id" in vals:
+            changed = self.sudo().filtered(lambda site: site.company_id.id != vals["company_id"])
+            if changed and self.env["crm.lead"].sudo().with_context(active_test=False).search_count(
+                    [("gt_site_id", "in", changed.ids)], limit=1):
+                raise ValidationError(_("Keep websites with dealer enquiries in their original company."))
         result = super().write(vals)
         if "company_id" in vals:
             self.env["gt.dealer.branch"].sudo().with_context(active_test=False).search(

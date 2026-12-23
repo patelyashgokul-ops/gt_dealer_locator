@@ -1,0 +1,154 @@
+<odoo>
+  <record id="performance_search" model="ir.ui.view">
+    <field name="name">crm.lead.performance_search</field>
+    <field name="model">crm.lead</field>
+    <field name="priority">90</field>
+    <field name="arch" type="xml">
+      <search>
+        <field name="gt_reference"/>
+        <field name="name"/>
+        <field name="gt_branch_id"/>
+        <field name="gt_original_id"/>
+        <field name="gt_dealer_id"/>
+        <field name="gt_product_id"/>
+        <field name="gt_category_id"/>
+        <field name="gt_site_id"/>
+        <field name="company_id"/>
+        <field name="team_id"/>
+        <field name="user_id"/>
+        <field name="gt_state"/>
+        <field name="gt_notification"/>
+        <field name="gt_outcome"/>
+        <field name="create_date"/>
+        <filter name="created" string="Enquiry creation" date="create_date"/>
+        <separator/>
+        <filter name="archived" string="Archived" domain="[('active','=',False)]"/>
+        <separator/>
+        <filter name="office" string="Head office" domain="[('gt_state','=','head_office')]"/>
+        <filter name="first_office" string="Originally head office" domain="[('gt_original_id','=',False)]"/>
+        <separator/>
+        <filter name="routing_review" string="Routing review required" groups="gt_dealer_locator.group_coordinator" domain="[('gt_review','=',True)]"/>
+        <separator/>
+        <filter name="open" string="Open" domain="[('gt_outcome','=','open')]"/>
+        <filter name="won" string="Won" domain="[('gt_outcome','=','won')]"/>
+        <filter name="lost" string="Lost" domain="[('gt_outcome','=','lost')]"/>
+        <filter name="other" string="Archived / other" domain="[('gt_outcome','=','other')]"/>
+        <separator/>
+        <filter name="queued" string="Pending dispatch (queued)" domain="[('gt_notification','=','queued')]"/>
+        <filter name="sent" string="Sent" domain="[('gt_notification','=','sent')]"/>
+        <filter name="failed" string="Failed" domain="[('gt_notification','=','failed')]"/>
+        <filter name="uncertain" string="Delivery uncertain" domain="[('gt_notification','=','uncertain')]"/>
+        <filter name="cancelled" string="Cancelled" domain="[('gt_notification','=','cancelled')]"/>
+        <filter name="internal" string="Not required" domain="[('gt_notification','=','internal')]"/>
+        <separator/>
+        <filter name="exceptions" string="Notification exceptions" domain="[('gt_notification','in',['failed','uncertain','cancelled'])]"/>
+        <group>
+          <filter name="by_gt_branch_id" string="Current branch" context="{'group_by':'gt_branch_id'}"/>
+          <filter name="by_gt_original_id" string="Original branch" context="{'group_by':'gt_original_id'}"/>
+          <filter name="by_gt_dealer_id" string="Current dealer" context="{'group_by':'gt_dealer_id'}"/>
+          <filter name="by_gt_product_id" string="Requested product" context="{'group_by':'gt_product_id'}"/>
+          <filter name="by_gt_category_id" string="Requested category" context="{'group_by':'gt_category_id'}"/>
+          <filter name="by_gt_site_id" string="Origin website" context="{'group_by':'gt_site_id'}"/>
+          <filter name="by_company_id" string="Company" context="{'group_by':'company_id'}"/>
+          <filter name="by_team_id" string="Sales team" context="{'group_by':'team_id'}"/>
+          <filter name="by_user_id" string="Salesperson" context="{'group_by':'user_id'}"/>
+          <filter name="by_gt_state" string="Routing" context="{'group_by':'gt_state'}"/>
+          <filter name="by_gt_notification" string="Notification" context="{'group_by':'gt_notification'}"/>
+          <filter name="by_gt_outcome" string="Enquiry outcome" context="{'group_by':'gt_outcome'}"/>
+          <filter name="by_create_date" string="Enquiry creation" context="{'group_by':'create_date'}"/>
+        </group>
+      </search>
+    </field>
+  </record>
+  <record id="performance_list" model="ir.ui.view">
+    <field name="name">crm.lead.performance_list</field>
+    <field name="model">crm.lead</field>
+    <field name="priority">90</field>
+    <field name="arch" type="xml">
+      <list create="0" duplicate="0" default_order="create_date desc">
+        <field name="gt_reference"/>
+        <field name="name"/>
+        <field name="create_date" string="Enquiry creation" optional="show"/>
+        <field name="gt_original_id" optional="hide"/>
+        <field name="gt_branch_id"/>
+        <field name="gt_state" optional="hide"/>
+        <field name="gt_version" optional="hide"/>
+        <field name="gt_outcome" widget="badge" decoration-success="gt_outcome == 'won'"/>
+        <field name="gt_notification" widget="badge" decoration-danger="gt_notification in ('failed','uncertain','cancelled')"/>
+        <field name="gt_attempt" optional="hide"/>
+        <field name="gt_issue" optional="show" groups="gt_dealer_locator.group_coordinator"/>
+        <field name="user_id"/>
+        <button name="action_gt_manage" type="object" string="Manage" groups="gt_dealer_locator.group_manager"/>
+      </list>
+    </field>
+  </record>
+  <record id="performance_pivot" model="ir.ui.view">
+    <field name="name">crm.lead.performance_pivot</field>
+    <field name="model">crm.lead</field>
+    <field name="priority">90</field>
+    <field name="arch" type="xml">
+      <pivot string="Dealer Performance" display_quantity="1">
+        <field name="gt_branch_id" type="row"/>
+        <field name="gt_conversion" type="measure"/>
+        <field name="gt_closed_rate" type="measure"/>
+      </pivot>
+    </field>
+  </record>
+  <record id="performance_graph" model="ir.ui.view">
+    <field name="name">crm.lead.performance_graph</field>
+    <field name="model">crm.lead</field>
+    <field name="priority">90</field>
+    <field name="arch" type="xml">
+      <graph string="Enquiries by current branch" type="bar">
+        <field name="gt_branch_id"/>
+        <field name="gt_outcome"/>
+      </graph>
+    </field>
+  </record>
+  <record id="enquiries_0" model="ir.actions.act_window">
+    <field name="search_view_id" ref="performance_search"/>
+  </record>
+  <record id="enquiries_0_list_link" model="ir.actions.act_window.view">
+    <field name="sequence">1</field>
+    <field name="view_mode">list</field>
+    <field name="view_id" ref="performance_list"/>
+    <field name="act_window_id" ref="enquiries_0"/>
+  </record>
+  <record id="enquiries_1" model="ir.actions.act_window">
+    <field name="search_view_id" ref="performance_search"/>
+  </record>
+  <record id="enquiries_1_list_link" model="ir.actions.act_window.view">
+    <field name="sequence">1</field>
+    <field name="view_mode">list</field>
+    <field name="view_id" ref="performance_list"/>
+    <field name="act_window_id" ref="enquiries_1"/>
+  </record>
+  <record id="performance" model="ir.actions.act_window">
+    <field name="search_view_id" ref="performance_search"/>
+    <field name="name">Dealer Performance</field>
+    <field name="res_model">crm.lead</field>
+    <field name="view_mode">pivot,graph,list,form</field>
+    <field name="domain">[('gt_reference','!=',False)]</field>
+    <field name="context">{'active_test': False}</field>
+    <field name="help" type="html"><p>Accepted dealer enquiries appear here, including closed and archived records.</p></field>
+  </record>
+  <record id="performance_pivot_link" model="ir.actions.act_window.view">
+    <field name="sequence">1</field>
+    <field name="view_mode">pivot</field>
+    <field name="view_id" ref="performance_pivot"/>
+    <field name="act_window_id" ref="performance"/>
+  </record>
+  <record id="performance_graph_link" model="ir.actions.act_window.view">
+    <field name="sequence">2</field>
+    <field name="view_mode">graph</field>
+    <field name="view_id" ref="performance_graph"/>
+    <field name="act_window_id" ref="performance"/>
+  </record>
+  <record id="performance_list_link" model="ir.actions.act_window.view">
+    <field name="sequence">3</field>
+    <field name="view_mode">list</field>
+    <field name="view_id" ref="performance_list"/>
+    <field name="act_window_id" ref="performance"/>
+  </record>
+  <menuitem id="menu_performance" parent="menu_root" action="performance" sequence="16" groups="sales_team.group_sale_salesman"/>
+</odoo>

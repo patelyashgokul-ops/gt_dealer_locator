@@ -146,6 +146,11 @@ class Branch(models.Model):
             vals = dict(vals, code=normalized(vals["code"]))
         if "company_id" in vals and any(b.company_id.id != vals["company_id"] for b in self):
             raise ValidationError(_("Archive and recreate a branch to change its company."))
+        if "partner_id" in vals:
+            changed = self.sudo().filtered(lambda b: b.partner_id.id != vals["partner_id"])
+            if changed and self.env["crm.lead"].sudo().with_context(active_test=False).search_count(
+                    ["|", ("gt_branch_id", "in", changed.ids), ("gt_original_id", "in", changed.ids)], limit=1):
+                raise ValidationError(_("Create a new branch to preserve historical dealer attribution."))
         result = super().write(vals)
         self._validate_network()
         return result
@@ -309,7 +314,46 @@ class Availability(models.Model):
 
     def _fresh_status(self, website, now):
         report = self
-        if report and report.verified_at and timedelta(0) <= now - report.verified_at < timedelta(days=website.sudo().gt_fresh_days):
-            return report.status
-        return "unknown"
+        return report.status if report._fresh(website, now) else "unknown"
 
+    def _fresh(self, website, now):
+        return bool(self and self.verified_at and
+                    timedelta(0) <= now - self.verified_at < timedelta(days=website.sudo().gt_fresh_days))
+
+
+    health = fields.Selection([
+        ('available', 'Fresh available'), ('unavailable', 'Fresh unavailable'),
+        ('unknown', 'Unknown'), ('stale', 'Stale'), ('unsupported', 'Unsupported'),
+        ('missing', 'Missing verification'), ('inactive', 'Inactive branch')],
+        string='Report review', compute='_compute_health', search='_search_health',
+        help='Uses the shortest freshness window among covered websites.')
+    effective = fields.Selection(selection=[
+        ('available', 'Available'), ('unavailable', 'Unavailable'), ('unknown', 'Unknown')],
+        string='Effective status', compute='_compute_health')
+
+    @api.depends('status', 'verified_at', 'branch_id.active', 'branch_id.website_ids.gt_fresh_days',
+                 'branch_id.coverage_ids.active', 'branch_id.coverage_ids.supported',
+                 'product_id.public_categ_ids')
+    def _compute_health(self):
+        now = fields.Datetime.now()
+        for report in self:
+            branch, product = report.branch_id, report.product_id
+            sites = branch.website_ids.sudo().filtered(
+                lambda w: (not product.website_id or w == product.website_id) and branch._covers(product, w))
+            if not branch.active:
+                health = 'inactive'
+            elif not sites:
+                health = 'unsupported'
+            elif not report.verified_at:
+                health = 'missing'
+            elif not report._fresh(min(sites, key=lambda w: w.gt_fresh_days), now):
+                health = 'stale'
+            else:
+                health = report.status
+            report.health = health
+            report.effective = health if health in ('available', 'unavailable') else 'unknown'
+
+    def _search_health(self, operator, value):
+        if operator != 'in':
+            return NotImplemented
+        return [('id', 'in', self.search([]).filtered(lambda r: r.health in value).ids)]
