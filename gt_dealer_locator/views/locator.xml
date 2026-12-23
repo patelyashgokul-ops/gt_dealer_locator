@@ -120,7 +120,7 @@
                                     <input class="form-control" type="number" step="any" min="0.001" max="20100" name="radius" placeholder="Any" t-att-disabled="not q.get('origin')" t-att-value="q.get('radius','')" t-att-data-default="default_radius"/>
                                 </label>
                                 <button class="btn gt_primary ms-md-auto" type="submit">Search dealers</button>
-                                <a t-if="office" t-att-href="office" class="btn gt_primary">Contact Head Office</a> <a href="/dealer-locator">Clear filters</a>
+                                <a href="/dealer-locator">Clear filters</a>
                             </div>
                             <div role="status" class="gt_notice"><t t-if="q.get('origin')">Location enabled for proximity only.</t></div>
                         </div>
