@@ -47,7 +47,7 @@
     <field name="name">gt.dealer.change.form</field><field name="model">gt.dealer.change</field>
     <field name="arch" type="xml"><form>
       <group><field name="lead_id"/><field name="version"/><field name="previous_id"/><field name="status"/></group>
-      <p class="alert alert-warning" invisible="status not in ('sent','uncertain')">Prior email may already have been disclosed and cannot be recalled. Review transport records.</p>
+      <p role="status" class="alert alert-warning" invisible="status not in ('sent','uncertain')">Prior email may already have been disclosed and cannot be recalled. Review transport records.</p>
       <group><field name="branch_id"/><field name="reason"/><field name="evidence"/></group>
       <footer><button name="action_apply" type="object" string="Reassign Dealer" class="btn-primary"/>
         <button name="action_retry" type="object" string="Retry Notification" invisible="status != 'failed'"/>
@@ -89,3 +89,4 @@
     </xpath></field>
   </record>
 </odoo>
+
