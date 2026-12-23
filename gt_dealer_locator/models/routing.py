@@ -8,6 +8,7 @@ from psycopg2 import IntegrityError, OperationalError, errors
 from odoo import api, fields, models, _
 from odoo.exceptions import AccessError, ValidationError
 from odoo.tools import email_normalize
+from odoo.tools import SQL
 from odoo.tools.misc import hmac
 
 from .dealer import MANAGER, check_route
@@ -72,6 +73,19 @@ class Routing(models.AbstractModel):
             raise ValidationError(_('Check the service location or select another destination.'))
         branch = selection['branch']
         team, owner = self._destination(site, branch)
+        if submit:
+            # Shared locks allow simultaneous enquiries. A concurrent update
+            # to a row read by the matcher forces a transaction retry under
+            # PostgreSQL repeatable read. Newly inserted rules are not locked.
+            records = [site, team, owner]
+            if branch:
+                records.extend((branch, branch.partner_id, branch.territory_ids,
+                                branch.coverage_ids, branch.availability_ids))
+            records.extend([selection['product'], selection['category']])
+            for rows in records:
+                if rows:
+                    self.env.cr.execute(SQL('SELECT id FROM %s WHERE id IN %s ORDER BY id FOR SHARE',
+                                            SQL.identifier(rows._table), tuple(rows.ids)))
         return selection, result['label'], team, owner
 
     def _normalize(self, data):
@@ -111,7 +125,7 @@ class Routing(models.AbstractModel):
         previous = leads.search([('gt_key', '=', key)], limit=1)
         if previous:
             return receipt(previous)
-        if not site.gt_locator_enabled or time.time() - int(token[:10]) > 3600:
+        if not site.gt_locator_enabled or not 0 <= time.time() - int(token[:10]) <= 3600:
             raise InvalidFilter('expired')
         selected, label, team, owner = self._resolve(site, query)
         branch = selected['branch']
@@ -162,7 +176,7 @@ class Routing(models.AbstractModel):
             raise ValidationError(_('Invalid CRM assignment.'))
         lead.with_user(owner).check_access('write')
         lead._event(lead.gt_state, reason, evidence)
-        if lead.gt_activity_id:
+        if lead.gt_activity_id and lead.gt_activity_id.res_model == 'crm.lead' and lead.gt_activity_id.res_id == lead.id:
             lead.gt_activity_id.unlink()
         activity = lead.activity_schedule('mail.mail_activity_data_todo', user_id=owner.id,
                                           summary=_('Follow up enquiry %s', lead.gt_reference))
@@ -198,7 +212,7 @@ class Routing(models.AbstractModel):
         lead.check_access('write')
         if not self.env.user.has_group(MANAGER) or lead.company_id not in self.env.companies:
             raise AccessError(_('Dealer manager access required.'))
-        lead = lead.sudo().with_context({}, allowed_company_ids=lead.company_id.ids,
+        lead = lead.sudo().with_context({}, allowed_company_ids=lead.company_id.ids, gt_manager_action=True,
                                         gt_capability=CAPABILITY, tracking_disable=True,
                                         mail_activity_quick_update=True)
         lead.lock_for_update()
@@ -207,7 +221,7 @@ class Routing(models.AbstractModel):
             raise ValidationError(_('Refresh the enquiry and check its routing version and CRM status.'))
         branch = lead.gt_branch_id if retry else target
         query = dict(lead.gt_selection, dealer=str(branch.id) if branch else '')
-        selection, _, team, owner = self._resolve(lead.gt_site_id, query)
+        selection, _label, team, owner = self._resolve(lead.gt_site_id, query)
         mail = lead.gt_mail_id
         if mail:
             mail.lock_for_update()
@@ -225,6 +239,8 @@ class Routing(models.AbstractModel):
                 lead._event('queued')
             else:
                 self._queue(lead)
+            if lead.gt_activity_id and not lead.gt_failure:
+                lead.gt_activity_id.summary = _('Follow up enquiry %s', lead.gt_reference)
             return
         if (not reason.strip() or len(reason) > 240 or len(evidence) > 120 or
                 (branch and not evidence.strip()) or (branch or False) == (lead.gt_branch_id or False)):
@@ -288,16 +304,42 @@ class Lead(models.Model):
         if operator != 'in':
             return NotImplemented
         from odoo.fields import Domain
-        return Domain('id', 'in', self.search([('gt_state', '=', 'assigned')]).filtered(
-            lambda lead: lead.gt_notification in value).ids)
+        # Derive a predicate on native mail IDs without requiring CRM staff to
+        # have access to the mail administration interface.
+        statuses = set(value)
+        mail = self.env['mail.mail'].sudo()
+        failures = Domain('state', '=', 'exception') & Domain('failure_type', 'in', [
+            'mail_email_missing', 'mail_email_invalid', 'mail_from_missing', 'mail_from_invalid'])
+        predicates = {
+            'queued': Domain('state', '=', 'outgoing'),
+            'sent': Domain('state', '=', 'sent'),
+            'cancelled': Domain('state', '=', 'cancel'),
+            'failed': failures,
+        }
+        predicates['uncertain'] = ~Domain.OR(predicates.values())
+        query = mail._search(Domain('gt_enquiry_id', '!=', False) &
+                             Domain.OR([d for k, d in predicates.items() if k in statuses]))
+        domain = Domain('gt_mail_id', 'in', query)
+        if 'failed' in statuses:
+            domain |= Domain('gt_failure', '!=', False)
+        if 'uncertain' in statuses:
+            domain |= Domain('gt_failure', '=', False) & Domain('gt_mail_id', '=', False)
+        # Only the inner status predicate reads private mail fields. The outer
+        # lead search retains the caller's CRM record rules.
+        return Domain('id', 'in', self.sudo()._search(Domain('gt_state', '=', 'assigned') & domain))
 
     def _event(self, event, reason='', evidence=''):
-        actor = self.env.uid if self.gt_version > 1 or event == 'retry' else '-'
+        actor = self.env.uid if self.env.context.get('gt_manager_action') else '-'
         line = f'{fields.Datetime.now()}  v{self.gt_version}  {event}  destination={self.gt_branch_id.id or "office"}  user={actor}  mail={self.gt_mail_id.id or "-"}  {reason} {evidence}'
         self.gt_history = ((self.gt_history or '') + '\n' + ' '.join(line.split())).strip()
 
     def _gt_internal(self):
         return self.env.su and self.env.context.get('gt_capability') is CAPABILITY
+
+    @api.ondelete(at_uninstall=False)
+    def _gt_keep_receipt(self):
+        if any(self.mapped('gt_reference')):
+            raise ValidationError(_('Archive dealer enquiries to retain their submission receipts.'))
 
     @api.model_create_multi
     def create(self, vals_list):
@@ -376,6 +418,16 @@ class DealerMail(models.Model):
                 self.env.context.get('gt_capability') is CAPABILITY):
             raise AccessError(_('Retry from the dealer enquiry.'))
         return super().write(vals)
+
+    def _postprocess_sent_message(self, *args, **kwargs):
+        result = super()._postprocess_sent_message(*args, **kwargs)
+        for mail in self.sudo().exists().filtered('gt_enquiry_id'):
+            lead = mail.gt_enquiry_id.with_context(gt_capability=CAPABILITY, tracking_disable=True)
+            if lead.gt_mail_id == mail:
+                lead._event('transport_' + lead.gt_notification)
+                if lead.gt_activity_id and lead.gt_notification in ('failed', 'uncertain'):
+                    lead.gt_activity_id.summary = _('Review delivery and follow up %s', lead.gt_reference)
+        return result
 
     def _send(self, *args, **kwargs):
         # Lock one lead immediately before native delivery, including auto-commit batches.

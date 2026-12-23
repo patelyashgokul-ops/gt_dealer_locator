@@ -10,7 +10,7 @@ from odoo.http import request
 
 from odoo.exceptions import ValidationError
 
-from .models.matcher import InvalidFilter, NUMBERS
+from .models.matcher import InvalidFilter, NUMBERS, normalize
 
 
 def secure(response):
@@ -130,10 +130,21 @@ class Enquiry(http.Controller):
         try:
             selected, label, _, _ = service._resolve(site, query, submit=False)
         except (InvalidFilter, ValidationError):
-            return secure(request.render('gt_dealer_locator.enquiry_error', dict(office=fallback), status=409))
+            # Incomplete service area is recoverable. Rebuild only the public
+            # summary without location and require a fresh match on every POST.
+            try:
+                if not error:
+                    raise InvalidFilter('selection')
+                selected, label, _, _ = service._resolve(
+                    site, {k: v for k, v in query.items() if k in CONTEXT}, submit=False)
+            except (InvalidFilter, ValidationError):
+                return secure(request.render('gt_dealer_locator.enquiry_error', dict(office=fallback), status=409))
         branch = selected['branch']
         card = request.env['gt.dealer.matcher']._project({}, branch, None, None, None, '') if branch else {}
-        country = int(query.get('country') or 0)
+        try:
+            country = normalize({k: v for k, v in query.items() if k in LOCATION}).get('country', 0)
+        except InvalidFilter:
+            return missing()
         values = dict(card=card, label=label, availability=selected['availability'], query=query,
                       countries=request.env['res.country'].search([], order='name'),
                       states=request.env['res.country.state'].search([('country_id', '=', country)]),

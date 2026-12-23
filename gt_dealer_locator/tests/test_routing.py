@@ -7,6 +7,7 @@ from odoo.exceptions import AccessError, ValidationError
 from odoo.tests import HttpCase, tagged
 
 from ..models.matcher import InvalidFilter
+from ..models.routing import CAPABILITY
 from .test_locator import DiscoveryCase
 
 
@@ -48,6 +49,7 @@ class TestRouting(RoutingCase):
         self.assertFalse(lead.partner_assigned_id)
         self.assertNotIn('<script>', lead.description)
         self.assertEqual(lead.gt_notification, 'queued')
+        self.assertIn(lead, self.leads.with_user(self.manager).search([('gt_notification', '=', 'queued')]))
         self.assertEqual(lead.gt_mail_id.email_to, self.branch.recipient_email)
         self.assertIn('Zoë', lead.gt_mail_id.body_html)
         self.assertNotIn('<script>', lead.gt_mail_id.body_html)
@@ -66,6 +68,7 @@ class TestRouting(RoutingCase):
                         dict(dealer=str(self.north.id)), dict(company_id='1')]:
             with self.assertRaises((InvalidFilter, ValidationError)):
                 self.accept(data | changes)
+        self.category_rule()
         self.rule.supported = False
         with self.assertRaises(ValidationError):
             self.accept(data)
@@ -76,7 +79,7 @@ class TestRouting(RoutingCase):
         self.branch.action_unpublish()
         with self.assertRaises(ValidationError):
             self.accept(self.payload(product=''))
-        self.assertFalse(self.leads.search([('gt_reference', '!=', False)]))
+        self.assertFalse(self.leads.search([('gt_original_id', '=', self.branch.id)]))
 
     def test_context(self):
         self.publish_north()
@@ -126,9 +129,8 @@ class TestRouting(RoutingCase):
         lead = self.accept(self.payload())
         retry = self.service.with_user(self.manager)._manage
         mail = lead.gt_mail_id
-        for state, expected in [('sent', 'sent'), ('exception', 'uncertain'), ('outgoing', 'queued')]:
-            mail.sudo().with_context(gt_capability=__import__('odoo.addons.gt_dealer_locator.models.routing',
-                fromlist=['CAPABILITY']).CAPABILITY).write(dict(state=state))
+        for state, expected in [('outgoing', 'queued'), ('sent', 'sent'), ('exception', 'uncertain')]:
+            mail.sudo().with_context(gt_capability=CAPABILITY).write(dict(state=state))
             self.assertEqual(lead.gt_notification, expected)
             with self.assertRaises(ValidationError):
                 retry(lead, 1, retry=True)
@@ -148,6 +150,10 @@ class TestRouting(RoutingCase):
 
     def test_access(self):
         lead = self.accept(self.payload())
+        self.portal.partner_id.parent_id = self.partner
+        for user in [self.public, self.portal]:
+            with self.assertRaises(AccessError):
+                lead.with_user(user).read(['contact_name'])
         for user in [self.public, self.portal, self.coord]:
             with self.assertRaises(AccessError):
                 lead.with_user(user).action_gt_manage()
@@ -168,11 +174,45 @@ class TestRouting(RoutingCase):
             (lead | other).merge_opportunity()
         lead.convert_opportunity(self.partner, user_ids=self.manager.ids, team_id=self.team.id)
         self.assertEqual(lead.gt_branch_id, self.branch)
+        quote = self.env['sale.order'].with_context(**lead.action_new_quotation()['context']).create({
+            'partner_id': self.partner.id})
+        self.assertEqual(quote.opportunity_id, lead)
+        self.assertEqual(quote.state, 'draft')
+        stage = lead.stage_id
         lead.action_set_won()
         self.assertEqual(lead.won_status, 'won')
+        lead.stage_id = stage
         lead.action_set_lost()
         self.assertFalse(lead.active)
         self.assertFalse(other.gt_reference)
+
+    def test_atomic_rollback(self):
+        data = self.payload()
+        with self.assertRaises(RuntimeError), self.env.cr.savepoint():
+            lead = self.accept(data)
+            mail = lead.gt_mail_id
+            raise RuntimeError('simulate lost transaction')
+        self.assertFalse(lead.exists() or mail.exists())
+        self.assertTrue(self.accept(data))
+
+    def test_unavailable_and_snapshot(self):
+        self.report.status = 'unavailable'
+        data = self.payload()
+        with self.assertRaises(ValidationError):
+            self.accept(data)
+        lead = self.accept(dict(data, stock='1'))
+        self.report.status = 'available'
+        self.assertEqual(lead.gt_availability, 'unavailable')
+
+    def test_website_scope(self):
+        sibling = self.env['website'].create(dict(name='Sibling', company_id=self.a.id,
+            gt_locator_enabled=True, gt_fallback_team_id=self.team.id))
+        data = self.payload()
+        data['token'] = self.service._token(sibling, 'session', data)
+        with self.assertRaises(ValidationError):
+            self.service._accept(sibling, 'session', data)
+        with self.assertRaises(ValidationError):
+            self.other.gt_fallback_team_id = self.team
 
 
 @tagged('-at_install', 'post_install')
@@ -194,5 +234,6 @@ class TestEnquiryHTTP(RoutingCase, HttpCase):
             self.assertTrue(res.url.endswith('/confirmation'))
             self.assertIn('Thank you for your enquiry', res.text)
             self.assertNotIn(data['email'], res.text)
-        self.assertEqual(self.leads.search_count([('gt_reference', '!=', False)]), 1)
+        self.assertEqual(self.leads.search_count([('gt_original_id', '=', self.branch.id)]), 1)
+
 
