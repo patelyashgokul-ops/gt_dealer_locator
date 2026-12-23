@@ -136,16 +136,19 @@ class Routing(models.AbstractModel):
         destination = branch.public_name if branch else _('Head Office')
         try:
             with self.env.cr.savepoint():
+                # Odoo logs failed SQL statements. Claim the submission key
+                # before including any visitor data, even in a rolled-back INSERT.
                 lead = leads.create(dict(
                     name=' - '.join(filter(None, (_('Enquiry'), label, destination))),
                     type='lead' if team.use_leads and owner.with_user(owner).has_group('crm.group_use_lead') else 'opportunity',
                     company_id=site.company_id.id, user_id=owner.id, team_id=team.id,
+                    gt_key=key, gt_digest=digest, gt_reference=ref, gt_site_id=site.id))
+                lead.write(dict(
                     contact_name=values['customer'], partner_name=values['business'],
                     email_from=values['email'], phone=values['phone'],
                     description=Markup('<p style="white-space:pre-wrap">%s</p>') % values['message'],
                     country_id=int(query['country']), state_id=int(query.get('state') or 0) or False,
                     city=query.get('city'), zip=query.get('postal'),
-                    gt_key=key, gt_digest=digest, gt_reference=ref, gt_site_id=site.id,
                     gt_original_id=branch.id if branch else False, gt_selection=query,
                     gt_product_id=int(query.get('product') or 0) or False,
                     gt_category_id=int(query.get('category') or 0) or False,
