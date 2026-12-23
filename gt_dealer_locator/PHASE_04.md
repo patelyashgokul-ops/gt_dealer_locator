@@ -81,3 +81,71 @@ Local Windows project virtual environment, PostgreSQL on localhost, no cron. p3s
 | Availability filtering, 10,000 added | 1,817.61 | 18 |
 
 p4timing.out identified the coverage query and per-branch validation as significant costs. The matcher now resolves the positive candidate set once before applying website scope and full validation. See p4load.out and p4optimized.out. Public search at 5,000 branches remains slow. No cross-request eligibility cache was added. The general routing review filter can be expensive with many distinct selections.
+
+### Browser evidence
+
+Chromium with the default theme used the upgraded fixture on loopback ports 18681 and 18683. Run the project virtual environment's Python with p4ui.py, p4geo.py, p4actions.py and p4invalidate.py using the corresponding test server. These scripts depend on the original fixture IDs. The first launch preceded server readiness. A first location click preceded frontend initialization. Both were repeated after readiness.
+
+- p4ui.txt and p4-{product-search,profile,375,768,1024,1440,confirmation,category,general,office,office-receipt}.png show the product link, list, form at four widths without horizontal overflow, mobile submission, category selection and internal desk submission.
+- p4geo.txt and p4-{geo,located,results,counts,drilldown,policy}.png show controlled Chromium location, B and C only, the native pivot with 17 enquiries, 5.88% conversion and 50% closed wins, branch count and configuration. p4-graph.png shows the graph. p4-Product-Availability.png and p4-Service-Territories.png show management lists.
+- p4actions.txt and p4-{failure,transfer,reassigned,workbench}.png show simulated sender failure, UI retry and transfer B to C, preserving B and leaving version two queued. p4invalidate.txt and p4-{validation,unpublished}.png verify consent, recovery and a withdrawn destination without a lead.
+- p4browser2.txt and p4-portal-denied.png record a 403 for an authenticated shared-parent contact following a transferred enquiry link. The temporary user was deactivated. The subsequent creation step hit an onboarding pointer and was retried separately.
+
+## Acceptance matrix
+
+R denotes the final 76-test log. C denotes the independent-cursor race. U denotes the matched snapshot. I denotes the clean installation log. Short method references below map to tests/test_dealer.py, test_locator.py, test_routing.py and test_performance.py. A PASS applies to the stated scope.
+
+| AC | Requirement | Implementation | Verification and evidence | Result |
+| --- | --- | --- | --- | --- |
+| 01 | Fresh Community installation | Manifest and data | I | Pending |
+| 02 | Create dealer branch | dealer.Branch | R test_02_branch, test_inline_publication | PASS |
+| 03 | Shared partner branches | Branch.partner_id | R test_03_multiple | PASS |
+| 04 | Product rule | dealer.Coverage | R test_08_product | PASS |
+| 05 | Category rule | Coverage, Branch._covers | R test_09_category, test_scoped_category | PASS |
+| 06 | Product precedence | dealer.covers | R test_07_12_23_57_precedence | PASS |
+| 07 | Territory | matcher.territory | R test_24_31_territories | PASS |
+| 08 | Country and postal | dealer.Territory | R test_13_postal, test_24_31_territories | PASS |
+| 09 | Straight-line distance | matcher.distance | R test_32_38_distance | PASS |
+| 10 | Nearest order | matcher._match | R test_39_43_ranking, p4geo.txt | PASS |
+| 11 | Missing coordinates | Branch._coordinates | R test_32_38_distance | PASS |
+| 12 | Available-only exclusion | matcher._match | R test_17_22_58_freshness, p4-located.png | PASS |
+| 13 | Expiry | Availability._fresh | R test_health and freshness test | PASS |
+| 14 | Archive exclusion | matcher._branches | R test_post_and_private_context | PASS |
+| 15 | Unpublication | matcher._branches | R test_44_53_public, p4invalidate.txt | PASS |
+| 16 | Website isolation | matcher._catalog and _branches | R test_website_scope, test_two_companies | PASS |
+| 17 | Anonymous discovery | controller.Locator | R test_44_53_public, p4ui.txt | PASS |
+| 18 | Responsive enquiry | locator.scss and enquiry.xml | p4ui.txt, four Chromium widths | PASS |
+| 19 | Valid submission | controller.Enquiry | R test_web, p4-confirmation.png | PASS |
+| 20 | CRM creation | Routing._accept | R test_route_and_replay | PASS |
+| 21 | Dealer assignment | Routing._route | R test_route_and_replay | PASS |
+| 22 | Server revalidation | Routing._resolve | R test_territory_and_changes, p4invalidate.txt | PASS |
+| 23 | Replay | gt_key and gt_digest | R test_web, test_reporting_workflow | PASS |
+| 24 | Concurrent duplicate | _gt_submission | C, identical receipts | PASS |
+| 25 | Explicit fallback | Routing._destination | R test_context, p4-office-receipt.png | PASS |
+| 26 | Dealer notification | _queue and DealerMail | R test_native_transport_boundary, simulated SMTP | PASS |
+| 27 | Failure handling | Lead._gt_delivery | R test_preparation_failure, test_native_transport_exceptions | PASS |
+| 28 | Retry safety | Routing._manage | R test_delivery, test_missing_mail, C | PASS |
+| 29 | Reassignment | Change.action_apply | R test_manager, p4actions.txt | PASS |
+| 30 | History | Lead._event | R test_manager, C and U | PASS |
+| 31 | Company isolation | ir.access.csv, integrity.py | R test_two_companies, test_visibility, test_47_cross_company | PASS |
+| 32 | Endpoint and abuse controls | controller.py, matcher.normalize, Routing._normalize | R test_input, test_token_scope, test_web and public HTTP tests. Deployment rate limiting separate | PASS |
+| 33 | Portal isolation | managed_internal, Lead and Forward | R test_portal, test_native_forward_denied, p4-portal-denied.png. Email only | PASS |
+| 34 | CRM workflow | Lead and CRM native APIs | R test_crm, test_reporting_workflow | PASS |
+| 35 | Install, upgrade and regression | Manifest, ORM and views | I, U, R. Recheck in Phase 05 | Pending |
+
+### Phase 04 scenario index
+
+| P04 tests | Verification |
+| --- | --- |
+| T01–09 | test_reconciliation and test_reporting_workflow, including zero closed denominator |
+| T10–16 | test_reporting_workflow, test_reconciliation, test_two_companies |
+| T17–19 | test_visibility, p4-counts.png, p4-drilldown.png |
+| T20–25 | test_delivery, test_missing_mail, test_manager, test_dispatch_lifecycle, test_native_transport_exceptions and C |
+| T26 | Not applicable to email-only mode |
+| T27–36 | test_portal, test_access, test_two_companies and p4browser2.txt |
+| T37–43 | test_change_after_form, test_dispatch_lifecycle, test_territory_and_changes, test_failed_preparation_recipient, test_29_import |
+| T44–47 | test_health, test_17_22_58_freshness and test_unavailable_and_snapshot |
+| T48–55 | test_crm, test_reporting_workflow and test_reconciliation |
+| T56–60 | test_two_companies, test_website_scope, test_web, final log sample and test_no_marketing_or_customer_creation |
+| T61–65 | test_reporting_workflow, TestPublic, p4ui.txt, p4geo.txt, p4actions.txt and p4invalidate.txt |
+| T66–71 | p4optimized.out, I, U and R |
