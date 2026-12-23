@@ -54,3 +54,29 @@ p3race2.out records two concurrent submissions returning ENQ-8B2B56465F2D8546 an
 - Chromium p3ui3.py and p3ui4.py cover card, profile, category, general, mobile product submission and head office. p3-{375,768,1024,1440}.png show the form without horizontal overflow. See p3-{profile,category,general,confirmation,office,office-receipt}.png. An initial strict selector matched two main elements. Passing debug directly in search was rejected. An empty search exposed duplicate head office links, corrected in the final XML. The browser checks used debug assets after generated filestore cache misses. No physical mobile device was tested.
 - p3invalidate.log and p3-{validation,unpublished}.png confirm mandatory consent, field recovery and unpublication after form opening with no lead. p3actions.log and p3-{list,lead,manager,failure,transfer,reassigned,workbench}.png show the simulated failed mail, UI retry, transfer B to C with authorization, preserved original, v2 queued and head office list. p3restricted.out and p3-coordinator.png show a CRM-authorized coordinator seeing history without management controls. The disposable user was disabled after the test.
 
+
+### Coverage guide
+
+The identifiers in the brief describe acceptance cases. Multiple assertions share the same transactional fixtures.
+
+| Cases | Primary evidence |
+| --- | --- |
+| T01–T10 | TestEnquiryHTTP.test_web, test_route_and_replay, test_context, test_territory_and_changes, p3ui3 |
+| T11–T23 | test_change_after_form, test_website_scope, test_territory_and_changes, test_context, test_unavailable_and_snapshot, TestMatching, p3invalidate |
+| T24–T32 | test_web, test_token_scope, test_atomic_rollback, test_route_and_replay, p3race2, p3integration |
+| T33–T37 | test_context, test_website_scope, test_cross_company_and_website_transfer, p3ui4, p3invalidate |
+| T38–T50 | test_native_transport_boundary, test_native_transport_exceptions, test_delivery, test_missing_mail, test_recipient_change_blocks_transport, test_preparation_failure, test_native_forward_denied, p3race2 |
+| T51–T60 | test_manager, test_access, test_ineligible_replacement, test_cross_company_and_website_transfer, p3actions, p3race2 |
+| T61–T73 | test_access, test_company_history_access, test_native_forward_denied, test_no_marketing_or_customer_creation, test_web, test_token_scope, p3http, p3restricted |
+| T74–T79 | test_crm, test_route_and_replay, test_manager, p3integration |
+| T80–T82 | TestDealer, TestMatching, TestPublic, TestEnquiryHTTP, p3ui3, p3actions, p3integration |
+
+The later coverage.ps1 model run passed 22 tests, zero failures, errors or skips. It explicitly enabled Leads, asserted conversion from lead to opportunity and reopening, and checked marketing contacts and cross-company transfer rejection.
+
+## Limits and next phase
+
+- Authorization references are manager attestations. The business must retain the matching evidence separately. No automatic legal compliance, recall or guaranteed delivery is implied. A changed recipient or unknown transport outcome requires manual resolution. Confirmation is the latest session receipt. Earlier tabs may show the latest receipt.
+- The public route does not issue native reseller assignments. Phase 04 should audit the wider native portal, chatter, attachment and forwarding workflows for unrelated records before enabling any such integration. Keep the portal boundary closed.
+- Shared locks cover existing rows. New exclusions inserted concurrently and many-to-many changes have not been exhaustively interleaved. Session and proxy safeguards require deployment configuration. Verify provider-specific mail failures and outgoing server policies with a controlled mail sink before rollout. There is no distributed application rate limiter.
+- Only the default theme and Chromium were exercised. Repeat browser coverage with optimized assets on a clean filestore, additional languages and target themes. Complete Phase 04 reporting, broader workflow combinations and full regression separately. No release archive or publication claim.
+
