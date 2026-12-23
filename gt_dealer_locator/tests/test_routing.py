@@ -168,6 +168,29 @@ class TestRouting(RoutingCase):
             send.assert_not_called()
         self.assertEqual(lead.gt_notification, 'cancelled')
 
+    def test_native_transport_exceptions(self):
+        server = self.env['ir.mail_server']
+        for error, expected in [(AssertionError(server.NO_VALID_FROM), 'failed'),
+                                (RuntimeError('Transport outcome unknown'), 'uncertain')]:
+            lead = self.accept(self.payload())
+            with patch.object(type(server), 'send_email', side_effect=error) as send, \
+                    patch.object(type(server), '_disable_send', return_value=False), \
+                    self.assertLogs('odoo.addons.mail.models.mail_mail', level='ERROR'):
+                lead.gt_mail_id._send()
+                send.assert_called_once()
+            self.assertEqual(lead.gt_notification, expected)
+            self.assertIn('transport_' + expected, lead.gt_history)
+            self.assertNotIn('Transport outcome unknown', lead.gt_history)
+
+    def test_company_history_access(self):
+        lead = self.accept(self.payload())
+        self.manager.company_ids = [Command.link(self.b.id)]
+        remote = lead.with_user(self.manager).with_context(allowed_company_ids=self.b.ids)
+        with self.assertRaises(AccessError):
+            remote.read(['gt_history'])
+        with self.assertRaises(AccessError):
+            remote.action_gt_manage()
+
     def test_access(self):
         lead = self.accept(self.payload())
         self.portal.partner_id.parent_id = self.partner
