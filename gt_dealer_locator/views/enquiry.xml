@@ -1,0 +1,83 @@
+<odoo>
+  <template id="enquiry" name="Customer enquiry">
+    <t t-call="website.layout">
+      <main id="wrap" class="gt_locator">
+        <header class="gt_hero"><div class="container"><h1>Send an enquiry</h1>
+          <p>Tell us what you need and how to reach you.</p></div></header>
+        <div class="container gt_body">
+          <div class="row g-4">
+            <aside class="col-lg-4"><div class="gt_panel">
+              <small>YOUR DESTINATION</small>
+              <h2 class="h4 mt-2" t-out="card.get('name', 'Head Office')"/>
+              <p t-if="card" t-out="card['address']"/>
+              <strong t-out="label or 'General enquiry'"/>
+              <p t-if="label and card">Reported availability · <t t-out="availability"/></p>
+              <p t-if="query.get('category')">Reports apply to individual products in this category.</p>
+              <p>Supply is unconfirmed. This request does not reserve stock.</p>
+              <a href="/dealer-locator">Choose another dealer</a>
+            </div></aside>
+            <div class="col-lg-8">
+              <form class="gt_panel gt_enquiry" method="post" action="/dealer-locator/enquiry/submit">
+                <div t-if="error" role="alert" class="alert alert-warning">Check your contact information, service location, message and acknowledgements. If the destination is unavailable, start a new search.</div>
+                <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
+                <input type="hidden" name="token" t-att-value="token"/>
+                <t t-foreach="['dealer','product','category','available']" t-as="k">
+                  <input t-if="query.get(k)" type="hidden" t-att-name="k" t-att-value="query[k]"/>
+                </t>
+                <input hidden="hidden" name="trap" tabindex="-1" autocomplete="off"/>
+                <div class="row g-3">
+                  <label class="col-md-6" t-foreach="[('customer','Full name','text',120),('email','Email','email',254),('phone','Phone (optional)','tel',50),('business','Company (optional)','text',150)]" t-as="field">
+                    <t t-out="field[1]"/><input class="form-control" t-att-name="field[0]" t-att-type="field[2]" t-att-maxlength="field[3]" t-att-value="data.get(field[0])" t-att-required="field_index &lt; 2"/>
+                  </label>
+                  <label class="col-md-6">Country
+                    <select class="form-select" name="country" required="required">
+                      <option value="">Select country</option>
+                      <option t-foreach="countries" t-as="c" t-att-value="c.id" t-att-selected="str(c.id)==query.get('country')" t-out="c.name"/>
+                    </select>
+                  </label>
+                  <label class="col-md-6">State or region
+                    <select class="form-select" name="state"><option value="">If applicable</option>
+                      <option t-foreach="states" t-as="s" t-att-value="s.id" t-att-selected="str(s.id)==query.get('state')" t-out="s.name"/>
+                    </select>
+                  </label>
+                  <label class="col-md-6">City<input class="form-control" name="city" maxlength="100" t-att-value="query.get('city')"/></label>
+                  <label class="col-md-6">Postal code<input class="form-control" name="postal" maxlength="100" t-att-value="query.get('postal')"/></label>
+                  <label>What do you need?
+                    <textarea class="form-control" name="message" rows="5" required="required" maxlength="3000" t-out="data.get('message','')"/>
+                  </label>
+                  <label t-if="card and availability=='unavailable'"><input type="checkbox" name="stock" value="1" required="required"/> I understand the dealer reports no availability and still wish to enquire.</label>
+                  <label><input type="checkbox" name="consent" value="1" required="required"/>
+                    I agree that <t t-out="request.env.website.company_id.name"/> may process my enquiry
+                    <t t-if="card">and share my contact details and request with <strong t-out="card['name']"/>.</t>
+                    <t t-else="">at head office for internal follow-up.</t>
+                  </label>
+                  <a t-if="policy" t-att-href="policy" target="_blank" rel="noopener">Privacy policy</a>
+                  <div><button class="btn gt_primary" type="submit">Submit enquiry</button>
+                    <span hidden="hidden" role="status"> Submitting…</span></div>
+                </div>
+              </form>
+            </div>
+          </div>
+        </div>
+      </main>
+    </t>
+  </template>
+  <template id="received" name="Enquiry received">
+    <t t-call="website.layout"><main id="wrap" class="gt_locator">
+      <header class="gt_hero"><div class="container"><h1>Thank you for your enquiry</h1><p t-out="reference"/></div></header>
+      <div class="container py-5"><div class="gt_panel">
+        <h2 class="h4"><t t-out="destination"/> · <t t-out="subject or 'General enquiry'"/></h2>
+        <p>We received your request. The responsible team will review it and contact you.</p>
+        <a class="btn gt_primary" href="/dealer-locator">Back to dealer locator</a> <a class="btn gt_secondary" href="/shop">Continue browsing</a>
+      </div></div>
+    </main></t>
+  </template>
+  <template id="enquiry_error" name="Enquiry unavailable">
+    <t t-call="website.layout"><main id="wrap" class="container py-5">
+      <h1>We could not confirm this request</h1>
+      <p>The form may have expired or the destination may no longer serve this request. Check your location and select a destination again.</p>
+      <a class="btn btn-primary" href="/dealer-locator">Search again</a>
+      <a t-if="office" class="btn btn-outline-primary" t-att-href="office">Contact Head Office</a>
+    </main></t>
+  </template>
+</odoo>

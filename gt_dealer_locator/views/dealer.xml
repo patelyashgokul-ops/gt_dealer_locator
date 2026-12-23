@@ -249,7 +249,7 @@
             <list create="0" edit="0" delete="0">
                 <field name="name"/>
                 <field name="company_id"/>
-                <field name="gt_locator_enabled"/>
+                <field name="gt_locator_enabled"/><field name="gt_privacy_path"/>
                 <field name="gt_fresh_days"/>
                 <field name="gt_fallback_team_id"/>
                 <field name="gt_fallback_user_id"/>
@@ -266,7 +266,7 @@
             <form>
                 <group>
                     <field name="website_id"/>
-                    <field name="gt_locator_enabled"/>
+                    <field name="gt_locator_enabled"/><field name="gt_privacy_path"/>
                     <field name="gt_fresh_days"/>
                     <field name="gt_fallback_team_id"/>
                     <field name="gt_fallback_user_id"/>
@@ -376,3 +376,4 @@
     </record>
     <menuitem id="menu_website" parent="menu_root" action="action_website" sequence="13" groups="gt_dealer_locator.group_manager"/>
 </odoo>
+

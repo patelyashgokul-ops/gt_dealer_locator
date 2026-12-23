@@ -3,12 +3,13 @@ from odoo.exceptions import AccessError, ValidationError
 
 from .dealer import MANAGER, check_route
 
-POLICY = ("gt_locator_enabled", "gt_fresh_days", "gt_fallback_team_id", "gt_fallback_user_id", "gt_radius_km")
+POLICY = ("gt_privacy_path", "gt_locator_enabled", "gt_fresh_days", "gt_fallback_team_id", "gt_fallback_user_id", "gt_radius_km")
 
 
 class Website(models.Model):
     _inherit = "website"
 
+    gt_privacy_path = fields.Char("Privacy policy path", groups=MANAGER)
     gt_locator_enabled = fields.Boolean("Enable dealer locator", groups=MANAGER)
     gt_fresh_days = fields.Integer("Availability freshness (days)", required=True, default=7, groups=MANAGER)
     gt_fallback_team_id = fields.Many2one("crm.team", "Head office team", groups=MANAGER, ondelete="restrict")
@@ -20,6 +21,8 @@ class Website(models.Model):
         for site in self.sudo():
             if not 1 <= site.gt_fresh_days <= 999999999 or not 0 <= site.gt_radius_km < float("inf"):
                 raise ValidationError(_("Use positive freshness days and a nonnegative radius."))
+            if site.gt_privacy_path and (not site.gt_privacy_path.startswith('/') or site.gt_privacy_path.startswith('//') or '\\' in site.gt_privacy_path):
+                raise ValidationError(_('Use a local privacy policy path.'))
             check_route(site.company_id, site.gt_fallback_team_id, site.gt_fallback_user_id)
             if site.gt_locator_enabled and not site.gt_fallback_team_id:
                 raise ValidationError(_("Select a head office team before activation."))
@@ -61,6 +64,7 @@ class DealerSettings(models.TransientModel):
 
     website_id = fields.Many2one("website", required=True, readonly=True, ondelete="cascade")
     company_id = fields.Many2one(related="website_id.company_id")
+    gt_privacy_path = fields.Char("Privacy policy path", groups=MANAGER)
     gt_locator_enabled = fields.Boolean("Enable dealer locator")
     gt_fresh_days = fields.Integer("Availability freshness (days)", required=True)
     gt_fallback_team_id = fields.Many2one("crm.team", "Head office team")
@@ -76,3 +80,4 @@ class DealerSettings(models.TransientModel):
         # Elevate only the fixed scalar policy fields after validating company and role.
         site.sudo().write({key: self[key].id if key.endswith("_id") else self[key] for key in POLICY})
         return {"type": "ir.actions.client", "tag": "reload"}
+

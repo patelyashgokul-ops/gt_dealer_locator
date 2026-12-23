@@ -57,6 +57,7 @@
             </t>
             <div class="mt-auto"><i class="fa fa-phone me-2" aria-hidden="true"/><t t-out="row['phone']"/></div>
             <div class="d-flex gap-2 flex-wrap align-items-center">
+                <a class="btn gt_primary" t-att-href="row['enquiry']">Send Enquiry</a>
                 <a t-if="not profile" class="btn gt_primary" t-att-href="row['profile']">View Dealer</a>
                 <a class="btn gt_secondary" t-att-href="row['directions']" target="_blank" rel="noopener noreferrer">Get Directions <i class="fa fa-external-link" aria-hidden="true"/></a>
             </div>
@@ -119,7 +120,7 @@
                                     <input class="form-control" type="number" step="any" min="0.001" max="20100" name="radius" placeholder="Any" t-att-disabled="not q.get('origin')" t-att-value="q.get('radius','')" t-att-data-default="default_radius"/>
                                 </label>
                                 <button class="btn gt_primary ms-md-auto" type="submit">Search dealers</button>
-                                <a href="/dealer-locator">Clear filters</a>
+                                <a t-if="office" t-att-href="office" class="btn gt_primary">Contact Head Office</a> <a href="/dealer-locator">Clear filters</a>
                             </div>
                             <div role="status" class="gt_notice"><t t-if="q.get('origin')">Location enabled for proximity only.</t></div>
                         </div>
@@ -139,7 +140,7 @@
                             <p t-elif="reason=='radius'">No eligible dealer within this radius. Try a larger radius.</p>
                             <p t-elif="reason=='eligible'">No results on this page.</p>
                             <p t-else="">No matching dealers. Try a different product or category.</p>
-                            <a href="/dealer-locator">Clear filters</a>
+                            <a t-if="office" t-att-href="office" class="btn gt_primary">Contact Head Office</a> <a href="/dealer-locator">Clear filters</a>
                         </div>
                         <t t-call="gt_dealer_locator.pager"/>
                     </form>
@@ -168,7 +169,7 @@
                                 <t t-call="gt_dealer_locator.status"/>
                             </div>
                             <p t-if="not items">Contact this dealer for product details.</p>
-                            <form method="get">
+                            <form method="get"><input type="hidden" name="search" t-att-value="search_key"/>
                                 <input t-foreach="['product','category']" t-as="key" t-if="q.get(key)" type="hidden" t-att-name="key" t-att-value="q[key]"/>
                                 <t t-call="gt_dealer_locator.pager"/>
                             </form>
@@ -179,4 +180,5 @@
         </t>
     </template>
 </odoo>
+
 
