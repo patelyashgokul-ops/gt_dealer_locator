@@ -143,7 +143,7 @@ class Matcher(models.AbstractModel):
             raise InvalidFilter("identifier")
         return self._match(site, params, branch_id)["validation"]
 
-    def _match(self, site, params, branch_id=None):
+    def _match(self, site, params, branch_id=None, routing=False):
         q = normalize(params)
         site = site.sudo()
         result = dict(rows=[], total=0, q=q, label="", items=[], pages=0)
@@ -169,7 +169,7 @@ class Matcher(models.AbstractModel):
         if "product" in q:
             pd &= Domain("id", "=", q["product"])
         focused = "product" in q or "category" in q
-        targets = products.search(pd, order="name, id") if focused or branch_id else products
+        targets = products.search(pd, order="name, id") if focused or (branch_id and not routing) else products
         if focused and not targets:
             return finish("product_not_visible")
         if "product" in q:
@@ -179,6 +179,8 @@ class Matcher(models.AbstractModel):
         state = self.env["res.country.state"].browse(q.get("state", [])).exists()
         if ("country" in q and not country) or ("state" in q and (not state or state.country_id != country)):
             raise InvalidFilter("location")
+        if routing and branch_id == 0:
+            return finish('eligible')
         allowed = set(cats.search(cd & Domain("id", "in", targets.public_categ_ids.ids)).ids)
         memberships = {p.id: allowed.intersection(p.public_categ_ids.ids) for p in targets}
         candidates = (targets.ids, list(allowed)) if focused and not branch_id else None
@@ -225,7 +227,9 @@ class Matcher(models.AbstractModel):
                 if focused and not matches:
                     continue
                 if focused:
-                    _, status, date = min(matches, key=lambda m: RANK[m[1]])
+                    best, status, date = min(matches, key=lambda m: RANK[m[1]])
+                    if date:
+                        validation['verified'] = reports[best].verified_at
                 if branch_id:
                     start = (q["page"]-1)*q["size"]
                     result["item_count"] = len(matches)
@@ -270,10 +274,11 @@ class Matcher(models.AbstractModel):
         query = urlencode({"api": 1, "destination": "%s,%s" % dest if dest else address})
         context = urlencode({k: q[k] for k in ("product", "category") if k in q})
         path = f"/dealer-locator/dealer/{branch.id}"
-        return dict(name=branch.public_name, address=address, phone=branch.phone, hours=branch.hours,
+        return dict(dealer=branch.id, name=branch.public_name, address=address, phone=branch.phone, hours=branch.hours,
                     email=branch.public_email if branch.show_email else False, description=branch.description,
                     directions="https://www.google.com/maps/dir/?" + query, status=status, date=date,
                     km=None if km is None else f"{km:.1f}", matched=area == "matched",
                     profile=path + ("?" + context if context else ""), image=path + "/image"
                     if branch.with_context(bin_size=True).thumbnail else False)
+
 
