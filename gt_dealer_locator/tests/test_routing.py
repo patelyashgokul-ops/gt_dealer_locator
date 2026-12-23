@@ -148,6 +148,26 @@ class TestRouting(RoutingCase):
         self.service.with_user(self.manager)._manage(lead, 1, retry=True)
         self.assertEqual(lead.gt_notification, 'queued')
 
+    def test_native_transport_boundary(self):
+        lead = self.accept(self.payload())
+        server = type(self.env['ir.mail_server'])
+        with patch.object(server, 'send_email', return_value='<test@example.com>') as send, \
+                patch.object(server, '_disable_send', return_value=False):
+            lead.gt_mail_id._send(raise_exception=True)
+            send.assert_called_once()
+            self.assertEqual(lead.gt_notification, 'sent')
+            self.assertIn('transport_sent', lead.gt_history)
+            lead.gt_mail_id._send()
+            send.assert_called_once()
+
+    def test_recipient_change_blocks_transport(self):
+        lead = self.accept(self.payload())
+        self.branch.recipient_email = 'another@example.com'
+        with patch.object(type(self.env['ir.mail_server']), 'send_email') as send:
+            lead.gt_mail_id._send()
+            send.assert_not_called()
+        self.assertEqual(lead.gt_notification, 'cancelled')
+
     def test_access(self):
         lead = self.accept(self.payload())
         self.portal.partner_id.parent_id = self.partner
