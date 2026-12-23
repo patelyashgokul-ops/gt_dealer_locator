@@ -427,7 +427,9 @@ class Lead(models.Model):
             if any(k.startswith('gt_') and k in Lead.__dict__ for k in vals):
                 raise AccessError(_('Routing fields are protected.'))
             keys = vals.keys() & {'company_id', 'team_id', 'user_id', 'partner_assigned_id'}
-            if keys and any(r.gt_reference and any(r[k].id != vals[k] for k in keys) for r in self.sudo()):
+            if keys:
+                self.check_access('write')
+            if keys and any(r.gt_reference and any(r[k].id != vals[k] for k in keys) for r in self):
                 raise AccessError(_('Use Reassign Dealer for routed enquiries.'))
         return super().write(vals)
 

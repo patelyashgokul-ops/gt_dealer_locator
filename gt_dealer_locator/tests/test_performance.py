@@ -157,6 +157,8 @@ class TestPerformance(RoutingCase):
         self.assertEqual(lead.gt_branch_id, self.branch)
         with self.assertRaises(ValidationError):
             self.branch.partner_id = self.second
+        with self.assertRaises(ValidationError):
+            self.site.company_id = self.b
 
     def test_failed_preparation_recipient(self):
         self.a.email = False
@@ -207,7 +209,12 @@ class TestExternalIsolation(RoutingCase, HttpCase):
                 external.update_contact_details_from_portal({'phone': '555'})
             with self.assertRaises(AccessError):
                 external.read(['gt_reference'])
+            with self.assertRaises(AccessError):
+                external.write({'gt_branch_id': self.branch.id})
             self.assertFalse(external.search_count([('id', 'in', (lead | office).ids)]))
+            counts = self.make_jsonrpc_request('/my/counters', {
+                'counters': {'lead_count': 'alert', 'opp_count': 'alert'}})
+            self.assertEqual(counts, {'lead_count': 0, 'opp_count': 0})
             for path in (f'/my/opportunity/{lead.id}?access_token=invalid',
                          f'/my/lead/{lead.id}', f'/my/opportunity/{office.id}',
                          f'/web/content/{attachment.id}'):
