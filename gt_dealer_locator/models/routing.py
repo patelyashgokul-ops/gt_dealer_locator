@@ -361,25 +361,36 @@ class Lead(models.Model):
                 'uncertain': _('Verify transport history before further contact.'),
             }.get(lead.gt_notification, False)
 
-    def _gt_route_valid(self, lock=True):
+    def _gt_route_valid(self, lock=True, resolved=None):
         self.ensure_one()
         if not self.gt_selection or self.company_id != self.gt_site_id.company_id:
             return False
         branch = self.gt_branch_id
         service = self.env['gt.dealer.routing.service']
         query = dict(self.gt_selection, dealer=str(branch.id) if branch else '')
-        try:
-            selected, _, team, owner = service._resolve(self.gt_site_id, query, lock=lock)
-        except (InvalidFilter, ValidationError, AccessError):
+        # Share identical eligibility checks only within this compute batch.
+        # Dispatch always takes fresh locks and never uses a cached result.
+        if resolved is None:
+            resolved = {}
+        key = self.gt_site_id.id, tuple(sorted(query.items()))
+        if key not in resolved:
+            try:
+                resolved[key] = service._resolve(self.gt_site_id, query, lock=lock)
+            except (InvalidFilter, ValidationError, AccessError):
+                resolved[key] = None
+        if not resolved[key]:
             return False
+        selected, _, team, owner = resolved[key]
         return (team == self.team_id and owner == self.user_id
                 and (not branch or selected['branch'] == branch and (
                     self.gt_mail_id._gt_current() if self.gt_mail_id else
                     self.gt_recipient_key == service._recipient_key(branch))))
 
     def _compute_gt_review(self):
+        resolved = {}
         for lead in self:
-            lead.gt_review = lead.gt_outcome == 'open' and not lead.sudo()._gt_route_valid(lock=False)
+            lead.gt_review = lead.gt_outcome == 'open' and not lead.sudo()._gt_route_valid(
+                lock=False, resolved=resolved)
 
     def _search_gt_review(self, operator, value):
         if operator != 'in':

@@ -15,3 +15,4 @@ settings_company,Dealer settings companies,gt.dealer.settings,,crud,"[('company_
 settings_mgr,Manager settings,gt.dealer.settings,group_manager,crud,
 dealer_website,Dealer website scope,website,group_coordinator,r,"[('company_id','in',company_ids)]"
 change_mgr,Manager change,gt.dealer.change,group_manager,crud,
+managed_internal,Internal dealer enquiries,crm.lead,,crud,"[('gt_reference','=',False)] if user.share else []"

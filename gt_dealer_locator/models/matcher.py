@@ -131,10 +131,14 @@ class Matcher(models.AbstractModel):
         if branch_id is not None:
             domain.append(("id", "=", branch_id))
         if candidates is not None:
-            domain.append(("coverage_ids", "any", [
-                ("active", "=", True), ("supported", "=", True), "|",
+            # Resolve the positive shortlist once. A correlated coverage
+            # predicate can repeatedly scan rules on newly populated sites.
+            rules = self.env["gt.dealer.coverage"].sudo().search_fetch([
+                ("company_id", "=", site.company_id.id), ("active", "=", True),
+                ("supported", "=", True), "|",
                 ("product_id", "in", candidates[0]), ("category_id", "in", candidates[1]),
-            ]))
+            ], ["branch_id"], order="id")
+            domain.append(("id", "in", rules.branch_id.ids))
         return self.env["gt.dealer.branch"].sudo().with_context(active_test=False).search(domain, order="id")
 
     def _validate_selection(self, site, branch_id, params):
