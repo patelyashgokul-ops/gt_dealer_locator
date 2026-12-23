@@ -90,6 +90,9 @@ Chromium with the default theme used the upgraded fixture on loopback ports 1868
 - p4geo.txt and p4-{geo,located,results,counts,drilldown,policy}.png show controlled Chromium location, B and C only, the native pivot with 17 enquiries, 5.88% conversion and 50% closed wins, branch count and configuration. p4-graph.png shows the graph. p4-Product-Availability.png and p4-Service-Territories.png show management lists.
 - p4actions.txt and p4-{failure,transfer,reassigned,workbench}.png show simulated sender failure, UI retry and transfer B to C, preserving B and leaving version two queued. p4invalidate.txt and p4-{validation,unpublished}.png verify consent, recovery and a withdrawn destination without a lead.
 - p4browser2.txt and p4-portal-denied.png record a 403 for an authenticated shared-parent contact following a transferred enquiry link. The temporary user was deactivated. The subsequent creation step hit an onboarding pointer and was retried separately.
+- p4create.txt and p4-{draft,coverage,territory,created}.png show keyboard activation of New and saving an unpublished branch with a product and territory. The browser script verified both child records through the ORM.
+
+The independent p3shell.ps1 p4scope probe used a second active website with a different head office team and a 60-day freshness policy. The same report resolved to unknown on the first site and available on the second. The backend used the shorter window. Disabling the second site removed its product link. A portal child could read an ordinary CRM opportunity assigned to its parent while seeing zero managed records. p4scope.out records the results and rollback.
 
 ## Acceptance matrix
 
@@ -98,7 +101,7 @@ R denotes the final 76-test log. C denotes the independent-cursor race. U denote
 | AC | Requirement | Implementation | Verification and evidence | Result |
 | --- | --- | --- | --- | --- |
 | 01 | Fresh Community installation | Manifest and data | I | Pending |
-| 02 | Create dealer branch | dealer.Branch | R test_02_branch, test_inline_publication | PASS |
+| 02 | Create dealer branch | dealer.Branch | R test_02_branch, test_inline_publication, p4create.txt | PASS |
 | 03 | Shared partner branches | Branch.partner_id | R test_03_multiple | PASS |
 | 04 | Product rule | dealer.Coverage | R test_08_product | PASS |
 | 05 | Category rule | Coverage, Branch._covers | R test_09_category, test_scoped_category | PASS |
@@ -112,7 +115,7 @@ R denotes the final 76-test log. C denotes the independent-cursor race. U denote
 | 13 | Expiry | Availability._fresh | R test_health and freshness test | PASS |
 | 14 | Archive exclusion | matcher._branches | R test_post_and_private_context | PASS |
 | 15 | Unpublication | matcher._branches | R test_44_53_public, p4invalidate.txt | PASS |
-| 16 | Website isolation | matcher._catalog and _branches | R test_website_scope, test_two_companies | PASS |
+| 16 | Website isolation | matcher._catalog and _branches | R test_website_scope, test_two_companies, p4scope.out | PASS |
 | 17 | Anonymous discovery | controller.Locator | R test_44_53_public, p4ui.txt | PASS |
 | 18 | Responsive enquiry | locator.scss and enquiry.xml | p4ui.txt, four Chromium widths | PASS |
 | 19 | Valid submission | controller.Enquiry | R test_web, p4-confirmation.png | PASS |
@@ -149,3 +152,19 @@ R denotes the final 76-test log. C denotes the independent-cursor race. U denote
 | T56–60 | test_two_companies, test_website_scope, test_web, final log sample and test_no_marketing_or_customer_creation |
 | T61–65 | test_reporting_workflow, TestPublic, p4ui.txt, p4geo.txt, p4actions.txt and p4invalidate.txt |
 | T66–71 | p4optimized.out, I, U and R |
+
+## Quality gates and remaining release work
+
+| Gate | Result | Evidence |
+| --- | --- | --- |
+| 01 Business functionality | PASS | R, C and browser submissions, failure recovery and transfer |
+| 02 Accuracy | PASS | R test_reconciliation and test_reporting_workflow, p4-results.png |
+| 03 Portal security | PASS | Email-only policy, R test_portal, p4scope.out and p4-portal-denied.png |
+| 04 Company isolation | PASS | R test_visibility, test_two_companies and test_company_history_access |
+| 05 Website isolation | PASS | R test_website_scope, test_cross_company_and_website_transfer and p4scope.out |
+| 06 Notifications | PASS | R mocked native transport, missing mail, changed recipient, C and p4actions.txt |
+| 07 User experience | PASS | Default theme Chromium, four form widths, branch entry, administration, routing, pivot and graph |
+| 08 Regression and upgrade | Pending | R, U and I |
+| 09 Supportability | PASS | README installation, operations, metrics, privacy, limitations and six troubleshooting cases |
+
+Phase 05 should repeat AC-35 and the security and concurrency checks on the final candidate. Recheck large-directory latency with deployment statistics, SMTP failure mapping with a controlled provider, proxy limits, privacy text, translations and target themes. No physical mobile device, real customer mailbox or separate large dependency suite was used. The tested local CRM and website_sale workflows provide dependency smoke coverage. A manager's authorization reference requires evidence retained by the operator. This report makes no publication or compliance claim.
