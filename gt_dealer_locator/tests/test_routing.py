@@ -256,11 +256,15 @@ class TestRouting(RoutingCase):
             self.service.with_user(self.manager)._manage(lead, 1, retry=True)
 
     def test_crm(self):
+        self.manager.group_ids = [Command.link(self.env.ref('crm.group_use_lead').id)]
+        self.team.use_leads = True
         lead = self.accept(self.payload())
+        self.assertEqual(lead.type, 'lead')
         other = self.leads.create(dict(name='Unrelated'))
         with self.assertRaises(ValidationError):
             (lead | other).merge_opportunity()
         lead.convert_opportunity(self.partner, user_ids=self.manager.ids, team_id=self.team.id)
+        self.assertEqual(lead.type, 'opportunity')
         self.assertEqual(lead.gt_branch_id, self.branch)
         quote = self.env['sale.order'].with_context(**lead.action_new_quotation()['context']).create({
             'partner_id': self.partner.id})
@@ -272,7 +276,26 @@ class TestRouting(RoutingCase):
         lead.stage_id = stage
         lead.action_set_lost()
         self.assertFalse(lead.active)
+        lead.action_restore()
+        self.assertTrue(lead.active)
         self.assertFalse(other.gt_reference)
+
+    def test_no_marketing_or_customer_creation(self):
+        self.assertNotIn('zoe@example.com', self.env['res.partner'].search(
+            [('email', '=', 'zoe@example.com')]).mapped('email'))
+        self.accept(self.payload())
+        for model in ('res.partner', 'mailing.contact'):
+            if model in self.env:
+                self.assertFalse(self.env[model].search_count([('email', '=', 'zoe@example.com')]))
+
+    def test_ineligible_replacement(self):
+        lead = self.accept(self.payload())
+        remote = self.Branch.create(dict(name='Remote', code='REMOTE', partner_id=self.partner.id,
+            company_id=self.b.id, website_ids=[Command.set(self.other.ids)]))
+        with self.assertRaises(ValidationError):
+            self.service.with_user(self.manager)._manage(lead, 1, target=remote, reason='Change', evidence='OK')
+        self.assertEqual(lead.gt_branch_id, self.branch)
+        self.assertEqual(lead.gt_notification, 'queued')
 
     def test_atomic_rollback(self):
         data = self.payload()
