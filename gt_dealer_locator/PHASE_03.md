@@ -1,5 +1,7 @@
 # Phase 03 · Dealer enquiries
 
+**Final upgrade · 68 passed, 0 failed, 0 errors, 0 skipped.** The final set comprises 32 Phase 01 tests, 13 Phase 02 tests and 23 grouped Phase 03 tests. The 82 acceptance cases share fixtures, browser scenarios and independent transaction probes.
+
 ## Baseline and implementation
 
 Reviewed the Phase 01 record at project-root .test/dealer168/REPORT.md (32 tests), PHASE_02.md (45 on upgrade), existing tests, ACLs, integrity checks, public search and Odoo 20 Community sources. Local CRM defaults depend on Leads access. CRM team allocation searches unowned records. Native reseller forwarding writes partner and owner and can generate mail. The portal rule grants commercial hierarchy access via partner_assigned_id. An explicit branch and a single detached mail are used instead. No native dealer portal access is requested.
@@ -32,6 +34,8 @@ powershell -ExecutionPolicy Bypass -File final.ps1 dealer168_40a20a7976 upgrade
 powershell -ExecutionPolicy Bypass -File routing.ps1 dealer168_40a20a7976 upgrade
 powershell -ExecutionPolicy Bypass -File focused.ps1 dealer168_40a20a7976 upgrade
 powershell -ExecutionPolicy Bypass -File combined.ps1 dealer168_40a20a7976 upgrade
+powershell -ExecutionPolicy Bypass -File coverage.ps1 dealer168_40a20a7976 upgrade
+powershell -ExecutionPolicy Bypass -File acceptance.ps1 dealer168_40a20a7976 upgrade
 powershell -ExecutionPolicy Bypass -File p3shell.ps1 p3race2
 powershell -ExecutionPolicy Bypass -File p3shell.ps1 p3integration
 ```
@@ -43,12 +47,16 @@ powershell -ExecutionPolicy Bypass -File p3shell.ps1 p3integration
 | routing-upgrade | 18 | 0 | 0 | 0 |
 | focused-upgrade | 20 | 0 | 0 | 0 |
 | combined-upgrade | 66 | 0 | 0 | 0 |
+| coverage-upgrade | 22 | 0 | 0 | 0 |
+| acceptance-upgrade | 68 | 0 | 0 | 0 |
 
 Each row uses odoo.tests.result in dealer168_40a20a7976-<run>.log. Do not sum overlapping runs. The combined upgrade includes 32 Phase 01, 13 Phase 02 and 21 Phase 03 grouped tests. The focused scripts use --test-tags=/gt_dealer_locator:TestRouting. Tests check public and commercial partner child denial, coordinator and import writes, sibling website denial, company-scoped history, native forwarding denial, status filters, missing mail, rollback, retry and reassignment. Native transport was patched at send_email for acceptance, confirmed sender failure and ambiguous failure. No live SMTP was used.
 
 p3race2.out records two concurrent submissions returning ENQ-8B2B56465F2D8546 and one lead. One retry and one transfer succeeded, each competing request received LockError. The second SQL log no longer contains the race email. p3integration.out shows a separate commit unpublishing the branch after the first eligibility read. PostgreSQL rejected the stale submission by serialization failure. No corresponding lead remained. Publication was restored. The same public enquiry used for manager retry and transfer was exercised through customer assignment, conversion API and draft quotation, rolled back after checking. Three local ORM acceptance observations excluding commit were 210.9, 109.9 and 85.0 ms. These are not load benchmarks.
 
 ### HTTP and UI
+
+Use p3-optimized-*.png for the final optimized website and CRM walkthrough. p3normal.log and p3-normal-*.png are diagnostic evidence from a failed cache run. Generated attachment records in the disposable database pointed to missing or empty files. p3cache.py, p3rebuild.py and p3font.py cleared affected generated test assets and used Odoo to regenerate them. p3optimized.py verified loaded styling, four widths, submissions, the CRM list, form and manager dialog. p3font.txt records the final font check (HTTP 200 and 38,244 bytes). No core changes were made.
 
 - p3http.py and p3http.log show CSRF, dealer and team manipulation rejection, invalid email, oversized message, missing consent and territory handling, two 303 responses for one form, conflicting reuse denied, and anonymous receipt denial. While the test suite temporarily changed branch data, Odoo retried a database deadlock and completed the request. Run independent load tests separately from fixtures that update the same rows.
 - Chromium p3ui3.py and p3ui4.py cover card, profile, category, general, mobile product submission and head office. p3-{375,768,1024,1440}.png show the form without horizontal overflow. See p3-{profile,category,general,confirmation,office,office-receipt}.png. An initial strict selector matched two main elements. Passing debug directly in search was rejected. An empty search exposed duplicate head office links, corrected in the final XML. The browser checks used debug assets after generated filestore cache misses. No physical mobile device was tested.
@@ -78,5 +86,5 @@ The later coverage.ps1 model run passed 22 tests, zero failures, errors or skips
 - Authorization references are manager attestations. The business must retain the matching evidence separately. No automatic legal compliance, recall or guaranteed delivery is implied. A changed recipient or unknown transport outcome requires manual resolution. Confirmation is the latest session receipt. Earlier tabs may show the latest receipt.
 - The public route does not issue native reseller assignments. Phase 04 should audit the wider native portal, chatter, attachment and forwarding workflows for unrelated records before enabling any such integration. Keep the portal boundary closed.
 - Shared locks cover existing rows. New exclusions inserted concurrently and many-to-many changes have not been exhaustively interleaved. Session and proxy safeguards require deployment configuration. Verify provider-specific mail failures and outgoing server policies with a controlled mail sink before rollout. There is no distributed application rate limiter.
-- Only the default theme and Chromium were exercised. Repeat browser coverage with optimized assets on a clean filestore, additional languages and target themes. Complete Phase 04 reporting, broader workflow combinations and full regression separately. No release archive or publication claim.
+- Only the default theme and Chromium were exercised. Repeat browser coverage with additional languages and target themes. Complete Phase 04 reporting, broader workflow combinations and full regression separately. No release archive or publication claim.
 
