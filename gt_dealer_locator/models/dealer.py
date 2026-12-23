@@ -61,6 +61,7 @@ class Branch(models.Model):
     territory_ids = fields.One2many("gt.dealer.territory", "branch_id")
     availability_ids = fields.One2many("gt.dealer.availability", "branch_id")
     report_count = fields.Integer(compute="_compute_report_count")
+    enquiry_count = fields.Integer(compute="_compute_enquiry_count", groups="sales_team.group_sale_salesman")
     _code = models.Constraint("UNIQUE(company_id, code)", "Branch code already exists in this company.")
     _geo = models.Constraint("CHECK(latitude BETWEEN -90 AND 90 AND longitude BETWEEN -180 AND 180)",
                              "Invalid coordinates.")
@@ -70,6 +71,21 @@ class Branch(models.Model):
     def _compute_report_count(self):
         for branch in self:
             branch.report_count = len(branch.availability_ids)
+
+    @api.depends_context('uid', 'company')
+    def _compute_enquiry_count(self):
+        counts = dict(self.env['crm.lead'].with_context(active_test=False)._read_group(
+            [('gt_reference', '!=', False), ('gt_branch_id', 'in', self.ids)],
+            ['gt_branch_id'], ['__count']))
+        for branch in self:
+            branch.enquiry_count = counts.get(branch, 0)
+
+    def action_enquiries(self):
+        self.ensure_one()
+        self.check_access('read')
+        self.env['crm.lead'].check_access('read')
+        action = self.env['ir.actions.actions']._for_xml_id('gt_dealer_locator.enquiries_0')
+        return dict(action, domain=[('gt_reference', '!=', False), ('gt_branch_id', '=', self.id)])
 
     def action_reports(self):
         self.ensure_one()

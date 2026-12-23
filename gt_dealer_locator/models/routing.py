@@ -425,6 +425,27 @@ class Lead(models.Model):
             self.check_access('read')
         return super()._assert_portal_write_access()
 
+    def _message_subscribe(self, partner_ids=None, subtype_ids=None, customer_ids=None):
+        # Keep automatic CRM updates internal, even for contacts sharing a dealer's parent.
+        managed = self.filtered('gt_reference')
+        if not managed:
+            return super()._message_subscribe(partner_ids, subtype_ids, customer_ids)
+        if ordinary := self - managed:
+            super(Lead, ordinary)._message_subscribe(partner_ids, subtype_ids, customer_ids)
+        internal = self.env['res.partner'].sudo().browse(partner_ids or []).filtered(
+            lambda partner: not partner.partner_share)
+        return super(Lead, managed)._message_subscribe(internal.ids, subtype_ids, [])
+
+    def _notify_get_recipients(self, message, **kwargs):
+        recipients = super()._notify_get_recipients(message, **kwargs)
+        if self and self.gt_reference:
+            # Also cover old followers. Explicit outbound correspondence remains
+            # an internal salesperson decision, independent of the dealer queue.
+            direct = (message.sudo().partner_ids | message.sudo().partner_cc_ids).ids
+            return [r for r in recipients if not r.get('id') or r['id'] in direct
+                    or (r.get('uid') and not r.get('ushare'))]
+        return recipients
+
     def _merge_opportunity(self, *args, **kwargs):
         if any(self.mapped('gt_reference')):
             raise ValidationError(_('Keep dealer enquiries separate to preserve consent and history.'))

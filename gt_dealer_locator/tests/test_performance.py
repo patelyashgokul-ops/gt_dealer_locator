@@ -4,8 +4,9 @@ from time import perf_counter
 from unittest.mock import patch
 
 from odoo import Command, fields
-from odoo.exceptions import AccessError, ValidationError
+from odoo.exceptions import AccessError, UserError, ValidationError
 from odoo.tests import HttpCase, tagged
+from odoo.tests.common import new_test_user
 
 from ..models.routing import CAPABILITY
 from .test_routing import RoutingCase
@@ -88,16 +89,59 @@ class TestPerformance(RoutingCase):
         lead = self.accept(self.payload())
         domain = [('gt_branch_id', '=', self.branch.id)]
         self.coord.group_ids = [Command.link(self.env.ref('sales_team.group_sale_salesman').id)]
+        (self.coord | self.manager).write({'group_ids': [Command.link(self.env.ref('base.group_allow_export').id)]})
         self.assertEqual(self.metrics(domain, self.coord)[0], 0)
         self.assertEqual(self.metrics(domain, self.manager)[0], 1)
+        self.assertEqual(self.branch.with_user(self.manager).enquiry_count, 1)
+        self.assertEqual(self.branch.with_user(self.coord).enquiry_count, 0)
+        action = self.branch.with_user(self.coord).action_enquiries()
+        self.assertFalse(self.leads.with_user(self.coord).search(action['domain']))
         self.manager.company_ids = [Command.link(self.b.id)]
         remote = lead.with_user(self.manager).with_context(allowed_company_ids=self.b.ids)
         for restricted in (remote, lead.with_user(self.coord), lead.with_user(self.portal)):
             self.assertFalse(restricted.search_count(domain))
             self.assertFalse(restricted._read_group(domain, ['gt_branch_id'], ['__count']))
-            with self.assertRaises(AccessError):
+            with self.assertRaises(UserError if restricted.env.user == self.portal else AccessError):
                 restricted.export_data(['contact_name', 'gt_reference'])
         self.assertIn(lead.gt_reference, str(lead.with_user(self.manager).export_data(['gt_reference'])))
+
+    def test_two_companies(self):
+        first = self.accept(self.payload())
+        owner = new_test_user(self.env, login='remote_manager', company_id=self.b.id,
+                              groups='gt_dealer_locator.group_manager,sales_team.group_sale_salesman')
+        coord = new_test_user(self.env, login='remote_coord', company_id=self.b.id,
+                              groups='gt_dealer_locator.group_coordinator')
+        team = self.env['crm.team'].create(dict(name='B desk', user_id=owner.id,
+                                                company_id=self.b.id, use_opportunities=True))
+        self.b.email = 'remote@example.invalid'
+        self.other.write(dict(gt_locator_enabled=True, gt_fallback_team_id=team.id))
+        branch = self.Branch.create(dict(self.vals, company_id=self.b.id, team_id=team.id,
+                                         website_ids=[Command.set(self.other.ids)], user_id=owner.id,
+                                         recipient_email='second@example.invalid'))
+        self.Rule.create(dict(self.line, branch_id=branch.id))
+        self.Area.create(dict(branch_id=branch.id, country_id=self.country.id))
+        report = self.Report.create(dict(self.line, branch_id=branch.id, status='available'))
+        branch.action_publish()
+        data = self.payload(dealer=str(branch.id))
+        with self.assertRaises(ValidationError):
+            self.accept(data)
+        data['token'] = self.service._token(self.other, 'session', data)
+        ref = self.service._accept(self.other, 'session', data)
+        second = self.leads.search([('gt_reference', '=', ref)]).ensure_one()
+        self.assertEqual(second.company_id, self.b)
+        self.assertEqual(second.gt_site_id, self.other)
+        self.assertEqual(second.gt_mail_id.email_to, branch.recipient_email)
+        self.assertEqual(second.with_user(owner).gt_history, second.gt_history)
+        self.assertEqual(report.with_user(coord).health, 'available')
+        for record, user in [(first, owner), (second, self.manager), (report, self.coord),
+                             (self.report, coord), (second, self.portal)]:
+            with self.assertRaises(AccessError):
+                record.with_user(user).read(['display_name'])
+        self.manager.company_ids = [Command.link(self.b.id)]
+        self.manager.group_ids = [Command.link(self.env.ref('sales_team.group_sale_salesman_all_leads').id)]
+        for companies, expected in [(self.a, first), (self.b, second), (self.a | self.b, first | second)]:
+            scoped = self.leads.with_user(self.manager).with_context(allowed_company_ids=companies.ids)
+            self.assertEqual(scoped.search([('id', 'in', (first | second).ids)]), expected)
 
     def test_dispatch_lifecycle(self):
         lead = self.accept(self.payload())
@@ -143,6 +187,8 @@ class TestExternalIsolation(RoutingCase, HttpCase):
         self.portal.partner_id.parent_id = self.partner
         lead = self.accept(self.payload())
         office = self.accept(self.payload(dealer=''))
+        lead.message_subscribe(partner_ids=self.portal.partner_id.ids)
+        self.assertNotIn(self.portal.partner_id, lead.message_partner_ids)
         note = lead.message_post(body='Private dealer note', subtype_xmlid='mail.mt_note')
         attachment = self.env['ir.attachment'].create(dict(
             name='private.txt', raw=b'Private dealer file', res_model='crm.lead', res_id=lead.id))
