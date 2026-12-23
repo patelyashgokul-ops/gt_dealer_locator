@@ -1,0 +1,91 @@
+<odoo>
+  <record id="dealer_notice" model="mail.template">
+    <field name="name">Dealer enquiry follow-up</field>
+    <field name="model_id" ref="crm.model_crm_lead"/>
+    <field name="subject">New customer enquiry · {{ object.gt_reference }}</field>
+    <field name="body_html" type="html">
+      <div>
+        <h2 t-out="object.company_id.name"/>
+        <p><strong t-out="object.gt_branch_id.public_name"/> · <t t-out="object.gt_reference"/></p>
+        <p>Please contact <t t-out="object.contact_name"/> about <t t-out="object.gt_product_id.name or object.gt_category_id.name or 'a general enquiry'"/>.</p>
+        <p><t t-out="object.email_from"/> <t t-out="object.phone or ''"/> <t t-out="object.city or ''"/></p>
+        <p style="white-space:pre-wrap" t-out="object.gt_requirement"/>
+        <p>Confirm current availability directly. No stock has been reserved.</p>
+      </div>
+    </field>
+  </record>
+  <record id="lead_routing" model="ir.ui.view">
+    <field name="name">crm.lead.dealer.routing</field><field name="model">crm.lead</field>
+    <field name="inherit_id" ref="crm.crm_lead_view_form"/>
+    <field name="arch" type="xml">
+      <xpath expr="//notebook" position="inside">
+        <page string="Dealer Enquiry" invisible="not gt_reference" groups="gt_dealer_locator.group_coordinator">
+          <button type="object" name="action_gt_manage" string="Manage routing and notifications" groups="gt_dealer_locator.group_manager" class="btn-primary"/>
+          <group><group><field name="gt_reference" readonly="1"/>
+            <field name="gt_site_id" readonly="1"/>
+            <field name="gt_product_id" readonly="1"/>
+            <field name="gt_category_id" readonly="1"/>
+            <field name="gt_original_id" readonly="1"/>
+            <field name="gt_branch_id" readonly="1"/>
+            <field name="gt_notice" readonly="1"/>
+            <field name="gt_received" readonly="1"/></group>
+          <group><field name="gt_state" readonly="1"/>
+            <field name="gt_reason" readonly="1"/>
+            <field name="gt_version" readonly="1"/>
+            <field name="gt_routed" readonly="1"/>
+            <field name="gt_availability" readonly="1"/>
+            <field name="gt_verified" readonly="1"/>
+            <field name="gt_notification" readonly="1"/>
+            <field name="gt_attempt" readonly="1"/>
+            <field name="gt_failure" readonly="1"/></group></group>
+          <separator string="Routing history (UTC)"/><field name="gt_history" readonly="1"/>
+        </page>
+      </xpath>
+    </field>
+  </record>
+  <record id="change_form" model="ir.ui.view">
+    <field name="name">gt.dealer.change.form</field><field name="model">gt.dealer.change</field>
+    <field name="arch" type="xml"><form>
+      <group><field name="lead_id"/><field name="version"/><field name="previous_id"/><field name="status"/></group>
+      <p class="alert alert-warning" invisible="status not in ('sent','uncertain')">Prior email may already have been disclosed and cannot be recalled. Review transport records.</p>
+      <group><field name="branch_id"/><field name="reason"/><field name="evidence"/></group>
+      <footer><button name="action_apply" type="object" string="Reassign Dealer" class="btn-primary"/>
+        <button name="action_retry" type="object" string="Retry Notification" invisible="status != 'failed'"/>
+        <button string="Close" special="cancel"/></footer>
+    </form></field>
+  </record>
+  <record id="routing_search" model="ir.ui.view">
+    <field name="name">crm.lead.dealer.search</field><field name="model">crm.lead</field>
+    <field name="inherit_id" ref="crm.view_crm_case_leads_filter"/>
+    <field name="arch" type="xml"><xpath expr="//search" position="inside">
+      <field name="gt_branch_id"/><field name="gt_product_id"/><field name="gt_site_id"/><field name="company_id"/>
+      <separator/>
+      <filter name="enquiries" string="Dealer enquiries" domain="[('gt_reference','!=',False)]"/>
+      <filter name="dealer" string="Assigned to dealer" domain="[('gt_state','=','assigned')]"/>
+      <filter name="office" string="Head office" domain="[('gt_state','=','head_office')]"/>
+      <separator/>
+      <filter name="queued" string="Queued" domain="[('gt_notification','=','queued')]"/>
+      <filter name="failed" string="Failed" domain="[('gt_notification','=','failed')]"/>
+      <filter name="review" string="Review delivery" domain="[('gt_notification','in',['uncertain','cancelled'])]"/>
+    </xpath></field>
+  </record>
+  <record id="enquiries_0" model="ir.actions.act_window">
+    <field name="name">Dealer Enquiries</field><field name="res_model">crm.lead</field>
+    <field name="view_mode">list,form</field><field name="search_view_id" ref="crm.view_crm_case_leads_filter"/>
+    <field name="domain">[('gt_reference','!=',False)]</field>
+  </record>
+  <menuitem id="menu_enquiries_0" parent="menu_root" action="enquiries_0" sequence="14" groups="sales_team.group_sale_salesman"/>
+  <record id="enquiries_1" model="ir.actions.act_window">
+    <field name="name">Head Office Enquiries</field><field name="res_model">crm.lead</field>
+    <field name="view_mode">list,form</field><field name="search_view_id" ref="crm.view_crm_case_leads_filter"/>
+    <field name="domain">[('gt_state','=','head_office')]</field>
+  </record>
+  <menuitem id="menu_enquiries_1" parent="menu_root" action="enquiries_1" sequence="15" groups="sales_team.group_sale_salesman"/>
+  <record id="branch_enquiries" model="ir.ui.view">
+    <field name="name">gt.branch.enquiries</field><field name="model">gt.dealer.branch</field>
+    <field name="inherit_id" ref="view_branch_form"/>
+    <field name="arch" type="xml"><xpath expr="//sheet" position="inside">
+      <button type="action" name="%(enquiries_0)d" string="Dealer Enquiries" icon="fa-comments" groups="sales_team.group_sale_salesman" context="{'search_default_gt_branch_id': id}"/>
+    </xpath></field>
+  </record>
+</odoo>
