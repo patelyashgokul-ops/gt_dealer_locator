@@ -60,6 +60,8 @@ From the project .test/dealer168 folder, run the PowerShell scripts using powers
 
 These runs overlap and must not be added. The final isolated run retained the original HTTP timeout. The optional markdown2 dependency warning was unrelated. p4static.txt records Python compilation, XML parsing and manifest/path checks.
 
+The separate final installation used p4clean.ps1 dealer168_04f20a95da install on a new database. Odoo initialized the database, installed the addon and dependencies, loaded all 117 modules and shut down normally with no error or critical log entries. Evidence I is dealer168_04f20a95da-p4clean-install.log. This command verified installation only. The full 76-test result is from R. An earlier disposable install on dealer168_0429bfdaeb was interrupted during dependency loading and is excluded.
+
 Before and after upgrading the Phase 03 fixture, p3shell.ps1 p4snapshot and p3shell.ps1 p4after compared selected fields and all IDs on seven branches, eight rules, seven territories, six reports, one website, nine enquiries and nine mail records. p4baseline.json and p4after.out (U) match, including original assignments, history, availability snapshots, mail versions and states. This verification preceded the additional browser submissions and synthetic examples. No data rewrite migration was required.
 
 p3shell.ps1 p4racefinal returned ENQ-F197B4A3B20108C2 to both competing requests. Only one retry and one transfer succeeded. The competing actions received LockError. Revision one was cancelled and revision two queued. See p4racefinal.out (C). The dedicated p4demo.py fixture uses the existing seven A–G Solar System branches and created six fictional examples including an exception and a transfer. All example mail was cancelled or marked failed. See p4demo.out. These examples are opt-in test data, separate from the normal addon demo XML.
@@ -100,7 +102,7 @@ R denotes the final 76-test log. C denotes the independent-cursor race. U denote
 
 | AC | Requirement | Implementation | Verification and evidence | Result |
 | --- | --- | --- | --- | --- |
-| 01 | Fresh Community installation | Manifest and data | I | Pending |
+| 01 | Fresh Community installation | Manifest and data | I | PASS |
 | 02 | Create dealer branch | dealer.Branch | R test_02_branch, test_inline_publication, p4create.txt | PASS |
 | 03 | Shared partner branches | Branch.partner_id | R test_03_multiple | PASS |
 | 04 | Product rule | dealer.Coverage | R test_08_product | PASS |
@@ -134,7 +136,7 @@ R denotes the final 76-test log. C denotes the independent-cursor race. U denote
 | 32 | Endpoint and abuse controls | controller.py, matcher.normalize, Routing._normalize | R test_input, test_token_scope, test_web and public HTTP tests. Deployment rate limiting separate | PASS |
 | 33 | Portal isolation | managed_internal, Lead and Forward | R test_portal, test_native_forward_denied, p4-portal-denied.png. Email only | PASS |
 | 34 | CRM workflow | Lead and CRM native APIs | R test_crm, test_reporting_workflow | PASS |
-| 35 | Install, upgrade and regression | Manifest, ORM and views | I, U, R. Recheck in Phase 05 | Pending |
+| 35 | Install, upgrade and regression | Manifest, ORM and views | I, U, R. Recheck in Phase 05 | PASS |
 
 ### Phase 04 scenario index
 
@@ -164,7 +166,7 @@ R denotes the final 76-test log. C denotes the independent-cursor race. U denote
 | 05 Website isolation | PASS | R test_website_scope, test_cross_company_and_website_transfer and p4scope.out |
 | 06 Notifications | PASS | R mocked native transport, missing mail, changed recipient, C and p4actions.txt |
 | 07 User experience | PASS | Default theme Chromium, four form widths, branch entry, administration, routing, pivot and graph |
-| 08 Regression and upgrade | Pending | R, U and I |
+| 08 Regression and upgrade | PASS | R, U and I |
 | 09 Supportability | PASS | README installation, operations, metrics, privacy, limitations and six troubleshooting cases |
 
 Phase 05 should repeat AC-35 and the security and concurrency checks on the final candidate. Recheck large-directory latency with deployment statistics, SMTP failure mapping with a controlled provider, proxy limits, privacy text, translations and target themes. No physical mobile device, real customer mailbox or separate large dependency suite was used. The tested local CRM and website_sale workflows provide dependency smoke coverage. A manager's authorization reference requires evidence retained by the operator. This report makes no publication or compliance claim.
