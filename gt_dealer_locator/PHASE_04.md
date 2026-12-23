@@ -1,0 +1,83 @@
+# Dealer Locator & Lead Routing · Phase 04
+
+Odoo 20 Community, addon 20.0.4.0.0. Evidence references below are relative to the project directory `.test/dealer168/`. All work used synthetic data, loopback HTTP and disabled queue cron. No live delivery, store publication or release packaging.
+
+## Baseline and implementation
+
+The Phase 01 record in REPORT.md documents 32 foundation tests. PHASE_02.md records 45 tests after discovery. PHASE_03.md records 68 after routing. The final regression executed all three suites again, plus eight new tests. The 71 Phase 04 scenarios share test methods and manual checks.
+
+Added views/performance.xml, tests/test_performance.py and this report. Updated __manifest__.py, models/dealer.py, models/matcher.py, models/routing.py, models/website.py, security/ir.access.csv, views/dealer.xml, views/routing.xml, tests/__init__.py and README.md. Existing public controllers, templates, assets and earlier tests remain in place. No core or dependency changes.
+
+| Area | Classification after review | Decision and evidence |
+| --- | --- | --- |
+| Branches, publication, product/category precedence, territories, distance and public discovery | Implemented and verified | TestDealer, TestMatching, TestPublic and Chromium |
+| Receipt, replay, fallback, assignment, history, transfer and CRM progression | Implemented and verified | TestRouting, TestEnquiryHTTP, p4actions.txt and p4racefinal.out |
+| Reporting and branch counts | Implemented and verified | Added native pivot, graph, searchable list, restricted smart count and drill-down. TestPerformance and p4geo.txt |
+| Exception monitoring and lifecycle | Implemented and verified | Added stored queue status, dispatch revalidation, dynamic review and report freshness. TestPerformance and TestRouting |
+| Shared partner and portal denial | Implemented and verified | TestExternalIsolation, including initial, transferred and archived states |
+| Positive dealer portal access | Not applicable | Email-only handoff. No external portal entitlement is issued |
+| Company and website boundaries | Implemented and verified for tested cases | Two operating companies, shared product and partner, separate teams, sibling website denial, enabled-company switching and export checks |
+| Operational safeguards | Partially implemented | Proxy throttling, legal authorization records, retention and provider-side delivery reconciliation remain deployment responsibilities |
+
+## Business semantics
+
+Only crm.lead rows carrying gt_reference enter the report. The action includes inactive records and uses the caller's native CRM access. No reporting table or elevated aggregation. The branch button applies a fixed current-branch domain. The action search provides creation-date presets. It does not imply a closing date. Original branch stays empty for an initial office request. A blank current branch represents the internal desk. Changing perspective never creates another enquiry. The history is an audit trail, not a point-in-time reporting engine.
+
+The local crm/models/crm_lead.py computes won_status from stage, probability and active state. A won opportunity requires native won status. CRM loss requires inactive and zero probability. Open means active and pending. Remaining archived or anomalous rows are separate. Restoring updates the outcome. The pivot averages 100 for a win and zero otherwise. SQL FILTER limits the closed denominator to won and lost rows, including for totals across unequal groups. Empty eligible sets yield zero. Count includes other archived enquiries. No accounting measures were introduced.
+
+| Fixture | Count | Won | Open | Lost | Won / all | Won / closed |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| A | 70 | 12 | 38 | 20 | 17.14% | 37.50% |
+| B | 130 | 45 | 62 | 23 | 34.62% | 66.18% |
+| C | 100 | 30 | 50 | 20 | 30.00% | 60.00% |
+| Total | 300 | 87 | 150 | 63 | 29.00% | 58.00% |
+
+test_reconciliation creates the fixture transactionally and uses CRM won/lost actions. test_reporting_workflow uses accepted submissions, replay, retry, reassignment, office referral, archive, restore, copy and conversion metrics. test_crm verifies qualification, customer association, conversion, draft quotation and blocked merge. CRM copies have no managed receipt or mail identity. Ordinary CRM edits cannot replace the configured owner, team, website, company or dealer. Use the manager action to change destination.
+
+## Security and operations
+
+Local website_crm_partner_assign/security/ir.access.csv grants portal read through partner_assigned_id child_of the commercial partner. Its controllers/main.py uses that hierarchy for counters and lists, including an elevated opportunity candidate query followed by user-scoped count and search. Detail routes bind authenticated CRM records. They do not implement a branch-specific access token. The model permits selected portal updates through _assert_portal_write_access followed by elevated contact, stage or activity operations. Its mail operation override permits assigned users to post with read access. The forwarding wizard can prepare mail before assignment. A shared commercial parent cannot express per-branch disclosure.
+
+Option B keeps partner_assigned_id empty, blocks forwarding and protects managed leads with a global external-user restriction. Normal CRM rights still apply internally. The portal write guard checks read access before native elevation. Automatic subscriptions on managed leads are restricted to internal users and passive external recipients are filtered. Deliberately addressed messages, previously delivered email, exported copies and separately issued public attachment links remain under operator control. No claim of revoking prior disclosures. TestExternalIsolation checked counters, list pagination, forged token and direct detail URLs, private notes, attachment read and content URL, updates, history isolation through CRM denial, head office and a shared-parent contact. The HTTP log shows 403 detail responses and 404 attachment responses.
+
+Assignment, preparation, queueing and transport acceptance are separate. No durable pre-queue pending state exists. Preparation is synchronous and the pending dispatch filter covers queued messages. The retained native mail drives stored notification status. Missing mail means uncertain. Confirmed address errors and preparation failures can be retried against the current open version. A recipient fingerprint also protects failures that never created mail. Old failures without mail or fingerprint require review. The dispatch path locks the lead and mail, checks version, recipient, company and live matcher eligibility and cancels invalid outgoing attempts. Existing-row locks do not exhaustively serialize concurrent rule insertions. No delivery or reading receipt is inferred.
+
+The on-demand routing filter examines visible open enquiries and shares matching results for identical queries within that compute only. Archiving, unpublishing and changing coverage never transfer historical assignments. A referenced website cannot move companies, and a referenced current or original branch cannot switch partners. The availability worklist evaluates coverage and the shortest applicable website freshness period at read time. Public results use the individual site's policy. A reported quantity is never inferred. CRM retains its historical status and verification snapshot.
+
+The public workflow stores service fields and contact details on CRM and renders the approved details in a detached notification. The form's signed scope, CSRF, length checks and explicit acknowledgement apply before routing. Confirmation uses the session receipt and a constant URL. No customer subscription, precise coordinates in routing, or marketing contact is required. Test logs were searched for the synthetic race, buyer and Zoë addresses and private-note/file markers. The checked final upgrade, race and p4check server logs had no matches. This sample does not cover proxy logs, operator-entered history or external SMTP logs.
+
+## Execution and evidence
+
+From the project .test/dealer168 folder, run the PowerShell scripts using powershell -ExecutionPolicy Bypass -File. Database names identify this run only. Use new disposable names and adapt fixture guards when reproducing. The test selector is --test-tags=/gt_dealer_locator.
+
+| Invocation | Passed | Failed | Errors | Skipped | Evidence |
+| --- | ---: | ---: | ---: | ---: | --- |
+| p4.ps1 dealer168_40a20a7976 upgrade | 67 | 0 | 1 | 0 | p4-upgrade log, HTTP timeout under overlapping load |
+| p4focus.ps1 dealer168_40a20a7976 upgrade | 5 | 0 | 1 | 0 | p4focus-upgrade log, fixture lacked export permission |
+| p4model.ps1 dealer168_40a20a7976 upgrade | 29 | 0 | 0 | 0 | p4model-upgrade log, export-capable internal users |
+| acceptance.ps1 dealer168_b04ce184da deps then install | 73 | 0 | 2 | 0 | acceptance-install log, HTTP timeout and model loaded before smart count edit |
+| p4final.ps1 dealer168_40a20a7976 upgrade | 76 | 0 | 0 | 0 | dealer168_40a20a7976-p4final-upgrade.log (R) |
+
+These runs overlap and must not be added. The final isolated run retained the original HTTP timeout. The optional markdown2 dependency warning was unrelated. p4static.txt records Python compilation, XML parsing and manifest/path checks.
+
+Before and after upgrading the Phase 03 fixture, p3shell.ps1 p4snapshot and p3shell.ps1 p4after compared selected fields and all IDs on seven branches, eight rules, seven territories, six reports, one website, nine enquiries and nine mail records. p4baseline.json and p4after.out (U) match, including original assignments, history, availability snapshots, mail versions and states. This verification preceded the additional browser submissions and synthetic examples. No data rewrite migration was required.
+
+p3shell.ps1 p4racefinal returned ENQ-F197B4A3B20108C2 to both competing requests. Only one retry and one transfer succeeded. The competing actions received LockError. Revision one was cancelled and revision two queued. See p4racefinal.out (C). The dedicated p4demo.py fixture uses the existing seven A–G Solar System branches and created six fictional examples including an exception and a transfer. All example mail was cancelled or marked failed. See p4demo.out. These examples are opt-in test data, separate from the normal addon demo XML.
+
+### Measurements
+
+Local Windows project virtual environment, PostgreSQL on localhost, no cron. p3shell.ps1 p4optimized uses uncommitted synthetic SQL volume rows, invalidates ORM caches between operations, measures actual ORM calls and rolls back. The 10k CRM sample tests query cost. Business correctness uses the independent 300-row fixture. The search sample adds branches to four existing matches. Timings are individual observations under varying host load.
+
+| Operation | Milliseconds | SQL count |
+| --- | ---: | ---: |
+| Product / category, 100 added | 86.38 / 113.85 | 29 / 25 |
+| Product / category, 1,000 added | 567.56 / 521.64 | 25 / 25 |
+| Product / category, 5,000 added | 8,777.39 / 9,287.94 | 30 / 30 |
+| Single profile | 48.46 | 23 |
+| Enquiry submission before commit | 658.71 | 107 |
+| CRM pivot, 10,000 | 24.91 | 2 |
+| Current branch count, 10,000 | 10.73 | 1 |
+| Exceptions, 1,000 of 10,000 | 2.71 | 1 |
+| Availability filtering, 10,000 added | 1,817.61 | 18 |
+
+p4timing.out identified the coverage query and per-branch validation as significant costs. The matcher now resolves the positive candidate set once before applying website scope and full validation. See p4load.out and p4optimized.out. Public search at 5,000 branches remains slow. No cross-request eligibility cache was added. The general routing review filter can be expensive with many distinct selections.
