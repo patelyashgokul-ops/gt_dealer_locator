@@ -286,9 +286,42 @@ class Lead(models.Model):
     gt_mail_id = fields.Many2one('mail.mail', copy=False, groups=PRIVATE)
     gt_failure = fields.Char('Queue issue', copy=False, groups=STAFF)
     gt_attempt = fields.Datetime('Last queue attempt', copy=False)
-    gt_notification = fields.Selection([(s, s.capitalize()) for s in
-        ('internal', 'queued', 'sent', 'failed', 'cancelled', 'uncertain')],
-        'Notification', compute='_gt_delivery', compute_sudo=True, search='_gt_search_delivery')
+    gt_notification = fields.Selection([
+        ('internal', 'Not required'), ('queued', 'Queued'), ('sent', 'Sent'),
+        ('failed', 'Failed'), ('cancelled', 'Cancelled'), ('uncertain', 'Delivery uncertain')],
+        'Notification', compute='_gt_delivery', store=True, index='btree_not_null')
+    gt_dealer_id = fields.Many2one(related='gt_branch_id.partner_id', string='Current dealer', store=True)
+    gt_outcome = fields.Selection([
+        ('open', 'Open'), ('won', 'Won'), ('lost', 'Lost'), ('other', 'Archived / other')],
+        string='Enquiry outcome', compute='_gt_metrics', store=True)
+    gt_conversion = fields.Float('Enquiry-to-won (%)', compute='_gt_metrics', store=True, aggregator='avg')
+    gt_closed_rate = fields.Float('Closed win rate (%)', compute='_gt_metrics', store=True, aggregator='avg')
+
+    @api.depends('gt_reference', 'won_status', 'type', 'active')
+    def _gt_metrics(self):
+        for lead in self:
+            outcome = False
+            if lead.gt_reference:
+                if lead.won_status == 'won' and lead.type == 'opportunity':
+                    outcome = 'won'
+                elif lead.won_status == 'lost':
+                    outcome = 'lost'
+                elif lead.active and lead.won_status == 'pending':
+                    outcome = 'open'
+                else:
+                    outcome = 'other'
+            lead.gt_outcome = outcome
+            lead.gt_conversion = lead.gt_closed_rate = 100 if outcome == 'won' else 0
+
+    def _read_group_select(self, table, aggregate_spec):
+        # Exclude non-closed rows before averaging, including in pivot subtotals.
+        expression = super()._read_group_select(table, aggregate_spec)
+        if aggregate_spec in ('gt_closed_rate:avg', 'gt_conversion:avg'):
+            eligible = (SQL("%s IN ('won', 'lost')", table['gt_outcome'])
+                        if aggregate_spec == 'gt_closed_rate:avg'
+                        else SQL("%s IS NOT NULL", table['gt_reference']))
+            return SQL("COALESCE(%s FILTER (WHERE %s), 0)", expression, eligible)
+        return expression
 
     _gt_submission = models.Constraint('UNIQUE(gt_key)', 'Enquiry already received.')
 
@@ -296,7 +329,9 @@ class Lead(models.Model):
     def _gt_delivery(self):
         for lead in self:
             mail = lead.gt_mail_id
-            if lead.gt_state != 'assigned':
+            if not lead.gt_state:
+                status = False
+            elif lead.gt_state != 'assigned':
                 status = 'internal'
             elif lead.gt_failure:
                 status = 'failed'
@@ -437,6 +472,14 @@ class DealerMail(models.Model):
                 and not (self.recipient_ids or self.recipient_cc_ids or self.email_cc)
                 and lead.company_id == lead.gt_site_id.company_id)
 
+    def unlink(self):
+        leads = self.sudo().mapped('gt_enquiry_id').filtered(lambda l: l.gt_mail_id in self)
+        result = super().unlink()
+        if leads:
+            leads.invalidate_recordset(['gt_mail_id'])
+            leads.modified(['gt_mail_id'])
+        return result
+
     def write(self, vals):
         if vals.get('state') == 'outgoing' and self.sudo().mapped('gt_enquiry_id') and not (
                 self.env.context.get('gt_capability') is CAPABILITY):
@@ -467,11 +510,10 @@ class DealerMail(models.Model):
             mail.lock_for_update()
             if mail.state != 'outgoing':
                 continue
-            branch = lead.gt_branch_id
-            if (not mail._gt_current() or not lead.gt_site_id.gt_locator_enabled or not branch.active
-                    or not branch.published or not branch.partner_id.active
-                    or branch.company_id != lead.company_id or lead.gt_site_id not in branch.website_ids):
+            if not mail._gt_current() or not lead._gt_route_valid():
                 mail.write({'state': 'cancel'})
+                if lead.gt_mail_id == mail:
+                    lead.with_context(gt_capability=CAPABILITY)._event('dispatch_cancelled')
                 continue
             super(DealerMail, mail)._send(*args, **kwargs)
         return True
