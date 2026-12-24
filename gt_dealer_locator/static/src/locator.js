@@ -3,7 +3,7 @@ import { registry } from "@web/core/registry";
 import { _t } from "@web/core/l10n/translation";
 
 class DealerSearch extends Interaction {
-    static selector = ".gt_locator form[method='post']";
+    static selector = ".gt_locator form[action='/dealer-locator']";
     dynamicContent = {
         ".gt_geo": { "t-on-click": this.locate },
         "select[name='country']": { "t-on-change": this.clearRegion },

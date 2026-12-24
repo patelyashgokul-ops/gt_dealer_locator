@@ -14,6 +14,7 @@
     "assets": {"web.assets_frontend": ["gt_dealer_locator/static/src/locator.scss",
                                        "gt_dealer_locator/static/src/locator.js", "gt_dealer_locator/static/src/enquiry.js"]},
     "demo": ["data/demo.xml"],
+    "images": ["static/description/locator.png"],
     "description": "With customer consent, email the selected branch the customer name, email, "
                    "optional phone, city, product or category and request. Track follow-up in CRM.",
     "uninstall_hook": "uninstall_hook",
