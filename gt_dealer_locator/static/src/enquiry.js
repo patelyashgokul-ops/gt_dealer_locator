@@ -10,6 +10,7 @@ function filterRegions(form) {
     }
 }
 
+document.querySelectorAll(".gt_enquiry").forEach(filterRegions);
 document.addEventListener("change", (event) => {
     if (event.target.matches(".gt_enquiry select[name=country]")) {
         filterRegions(event.target.form);

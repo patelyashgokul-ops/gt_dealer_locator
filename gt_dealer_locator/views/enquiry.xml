@@ -13,9 +13,9 @@
               <strong t-out="label or 'General enquiry'"/>
               <p t-if="label and card">
                 <t t-if="query.get('category') and not query.get('product')">Best report among supported products<br/></t>
-                <t t-call="gt_dealer_locator.status">
-                  <t t-set="status" t-value="availability"/><t t-set="date" t-value="False"/>
-                </t>
+                <t t-set="status" t-value="availability"/>
+                <t t-set="date" t-value="False"/>
+                <t t-call="gt_dealer_locator.status"/>
               </p>
               <p>Dealer-reported availability. Contact dealer to confirm.</p>
               <p t-if="query.get('category')">Reports apply to individual products in this category.</p>
