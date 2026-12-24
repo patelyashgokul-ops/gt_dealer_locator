@@ -196,7 +196,8 @@ class Matcher(models.AbstractModel):
         now = fields.Datetime.now()
         rows = []
         stages = set()
-        for branch in branches:
+        # Prefetch the related lines in bounded batches on large directories.
+        for branch in self._iter_branches(branches):
             try:
                 branch._validate_network()
             except ValidationError:
@@ -271,6 +272,10 @@ class Matcher(models.AbstractModel):
         result["rows"] = [self._project(q, *row[1:]) for row in rows[start:start+q["size"]]]
         return finish("eligible")
 
+    def _iter_branches(self, branches):
+        for offset in range(0, len(branches), 1000):
+            yield from branches.browse(branches.ids[offset:offset + 1000])
+
     def _project(self, q, branch, km, status, date, area):
         address = ", ".join(filter(None, (branch.address, branch.city, branch.state_id.name,
                                           branch.postal_code, branch.country_id.name)))
@@ -284,5 +289,3 @@ class Matcher(models.AbstractModel):
                     km=None if km is None else f"{km:.1f}", matched=area == "matched",
                     profile=path + ("?" + context if context else ""), image=path + "/image"
                     if branch.with_context(bin_size=True).thumbnail else False)
-
-

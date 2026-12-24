@@ -35,6 +35,20 @@ class RoutingCase(DiscoveryCase):
 
 
 class TestRouting(RoutingCase):
+    def test_uninstall_stops_only_dealer_queue(self):
+        from .. import uninstall_hook
+
+        lead = self.accept(self.payload())
+        ordinary = self.env['mail.mail'].create(dict(subject='Ordinary', body_html='<p>Example</p>'))
+        uninstall_hook(self.env)
+        self.assertEqual(lead.gt_mail_id.state, 'cancel')
+        self.assertEqual(ordinary.state, 'outgoing')
+
+    def test_managed_lead_rejects_reseller_updates(self):
+        lead = self.accept(self.payload())
+        with self.assertRaises(AccessError):
+            lead.with_user(self.manager).update_contact_details_from_portal({'phone': '555'})
+
     def test_route_and_replay(self):
         data = self.payload(available='1')
         lead = self.accept(data)
@@ -328,6 +342,18 @@ class TestRouting(RoutingCase):
 
 @tagged('-at_install', 'post_install')
 class TestEnquiryHTTP(RoutingCase, HttpCase):
+    def test_profile_keeps_selection(self):
+        base = '/dealer-locator'
+        page = html.fromstring(self.url_open(f'{base}?product={self.product.id}&available=1').content)
+        url = page.xpath("//a[normalize-space()='View Dealer']/@href")[0]
+        self.assertEqual(self.url_open(url).status_code, 200)
+        self.assertEqual(self.url_open(url.replace(f'product={self.product.id}&', '')).status_code, 404)
+        self.report.status = 'unavailable'
+        self.assertEqual(self.url_open(url).status_code, 404)
+        direct = self.url_open(f'{base}/enquiry?dealer={self.branch.id}&product={self.product.id}')
+        self.assertIn('Reported Unavailable', direct.text)
+        self.assertIn('Dealer-reported availability. Contact dealer to confirm.', direct.text)
+
     def test_web(self):
         base = '/dealer-locator/enquiry'
         self.assertEqual(self.url_open(base + '/confirmation').status_code, 404)
@@ -346,5 +372,3 @@ class TestEnquiryHTTP(RoutingCase, HttpCase):
             self.assertIn('Thank you for your enquiry', res.text)
             self.assertNotIn(data['email'], res.text)
         self.assertEqual(self.leads.search_count([('gt_original_id', '=', self.branch.id)]), 1)
-
-
