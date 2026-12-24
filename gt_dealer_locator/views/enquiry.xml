@@ -11,7 +11,13 @@
               <h2 class="h4 mt-2" t-out="card.get('name', 'Head Office')"/>
               <p t-if="card" t-out="card['address']"/>
               <strong t-out="label or 'General enquiry'"/>
-              <p t-if="label and card">Reported availability · <t t-out="availability"/></p>
+              <p t-if="label and card">
+                <t t-if="query.get('category') and not query.get('product')">Best report among supported products<br/></t>
+                <t t-call="gt_dealer_locator.status">
+                  <t t-set="status" t-value="availability"/><t t-set="date" t-value="False"/>
+                </t>
+              </p>
+              <p>Dealer-reported availability. Contact dealer to confirm.</p>
               <p t-if="query.get('category')">Reports apply to individual products in this category.</p>
               <p>Supply is unconfirmed. This request does not reserve stock.</p>
               <a href="/dealer-locator">Choose another dealer</a>
@@ -24,7 +30,7 @@
                 <t t-foreach="['dealer','product','category','available']" t-as="k">
                   <input t-if="query.get(k)" type="hidden" t-att-name="k" t-att-value="query[k]"/>
                 </t>
-                <input hidden="hidden" name="trap" tabindex="-1" autocomplete="off"/>
+                <input hidden="hidden" name="trap" aria-label="Leave blank" tabindex="-1" autocomplete="off"/>
                 <div class="row g-3">
                   <label class="col-md-6" t-foreach="[('customer','Full name','text',120),('email','Email','email',254),('phone','Phone (optional)','tel',50),('business','Company (optional)','text',150)]" t-as="field">
                     <t t-out="field[1]"/><input class="form-control" t-att-name="field[0]" t-att-type="field[2]" t-att-maxlength="field[3]" t-att-value="data.get(field[0])" t-att-required="field_index &lt; 2"/>
@@ -37,7 +43,7 @@
                   </label>
                   <label class="col-md-6">State or region
                     <select class="form-select" name="state"><option value="">If applicable</option>
-                      <option t-foreach="states" t-as="s" t-att-value="s.id" t-att-selected="str(s.id)==query.get('state')" t-out="s.name"/>
+                      <option t-foreach="states" t-as="s" t-att-data-country="s.country_id.id" t-att-value="s.id" t-att-selected="str(s.id)==query.get('state')" t-out="s.name"/>
                     </select>
                   </label>
                   <label class="col-md-6">City<input class="form-control" name="city" maxlength="100" t-att-value="query.get('city')"/></label>
@@ -67,7 +73,7 @@
       <header class="gt_hero"><div class="container"><h1>Thank you for your enquiry</h1><p t-out="reference"/></div></header>
       <div class="container py-5"><div class="gt_panel">
         <h2 class="h4"><t t-out="destination"/> · <t t-out="subject or 'General enquiry'"/></h2>
-        <p>We received your request. The responsible team will review it and contact you.</p>
+        <p>Your request is with the sales team for review. Dealer-reported availability. Contact dealer to confirm.</p>
         <a class="btn gt_primary" href="/dealer-locator">Back to dealer locator</a> <a class="btn gt_secondary" href="/shop">Continue browsing</a>
       </div></div>
     </main></t>

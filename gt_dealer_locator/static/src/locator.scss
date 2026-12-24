@@ -75,7 +75,19 @@
     .gt_text { white-space: pre-line; }
     .gt_item { padding: 1rem 0; border-top: 1px solid #dae3ef; strong { display: block; } }
     .gt_report { background: #f5f8fc; border-radius: 10px; padding: .85rem; }
-    .gt_status { font-weight: 600; color: #264c83; }
+    .gt_status { display: inline-block; font-weight: 600; color: #264c83; }
+    .gt_status::before {
+        content: "";
+        display: inline-block;
+        width: .55rem;
+        height: .55rem;
+        margin-inline-end: .45rem;
+        border-radius: 50%;
+        background: currentColor;
+        vertical-align: .05em;
+    }
+    .gt_enquiry input[type=checkbox] { width: 1.1rem; height: 1.1rem; vertical-align: middle; }
+    .gt_enquiry label { line-height: 1.55; }
     .gt_available { color: #076445; }
     .gt_unavailable { color: #93470d; }
     @media (max-width: 1199px) {

@@ -153,7 +153,7 @@
                         </page>
                         <page string="CRM routing" groups="gt_dealer_locator.group_manager">
                             <group>
-                                <field name="recipient_email"/>
+                                <field name="recipient_email" placeholder="Approved branch mailbox" help="Use one bare business email address. This private address receives acknowledged enquiries."/>
                                 <field name="team_id"/>
                                 <field name="user_id"/>
                             </group>
@@ -281,7 +281,7 @@
             </form>
         </field>
     </record>
-    <menuitem id="menu_root" name="Dealer Locator" groups="gt_dealer_locator.group_coordinator" sequence="36"/>
+    <menuitem id="menu_root" web_icon="gt_dealer_locator,static/description/icon.png" name="Dealer Locator" groups="gt_dealer_locator.group_coordinator" sequence="36"/>
     <record id="view_branch_search" model="ir.ui.view">
         <field name="name">dealer.branch.search</field>
         <field name="model">gt.dealer.branch</field>
@@ -384,6 +384,5 @@
         <field name="view_id" ref="view_website_list"/>
         <field name="domain">[('company_id','in',allowed_company_ids)]</field>
     </record>
-    <menuitem id="menu_website" parent="menu_root" action="action_website" sequence="13" groups="gt_dealer_locator.group_manager"/>
+    <menuitem id="menu_website" parent="menu_root" action="action_website" sequence="17" groups="gt_dealer_locator.group_manager"/>
 </odoo>
-

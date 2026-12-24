@@ -1,16 +1,15 @@
 import secrets
-from .models.routing import CONTEXT, LOCATION
 from io import BytesIO
 from urllib.parse import urlencode
 
 from PIL import Image, UnidentifiedImageError
 
 from odoo import http
+from odoo.exceptions import ValidationError
 from odoo.http import request
 
-from odoo.exceptions import ValidationError
-
-from .models.matcher import InvalidFilter, NUMBERS, normalize
+from .models.matcher import InvalidFilter, NUMBERS
+from .models.routing import CONTEXT, LOCATION
 
 
 def secure(response):
@@ -65,7 +64,13 @@ class Locator(http.Controller):
             return missing()
         try:
             check_input()
-            values = request.env["gt.dealer.matcher"]._match(request.env.website, params, dealer)
+            filters = params.copy()
+            if key:
+                saved = request.session.get('gt_searches', {}).get(key)
+                if saved is None or any(saved.get(k) != params.get(k) for k in ('product', 'category')):
+                    return missing()
+                filters.update(saved)
+            values = request.env["gt.dealer.matcher"]._match(request.env.website, filters, dealer)
         except InvalidFilter:
             return missing()
         if not values.pop("validation")["eligible"]:
@@ -141,13 +146,9 @@ class Enquiry(http.Controller):
                 return secure(request.render('gt_dealer_locator.enquiry_error', dict(office=fallback), status=409))
         branch = selected['branch']
         card = request.env['gt.dealer.matcher']._project({}, branch, None, None, None, '') if branch else {}
-        try:
-            country = normalize({k: v for k, v in query.items() if k in LOCATION}).get('country', 0)
-        except InvalidFilter:
-            return missing()
         values = dict(card=card, label=label, availability=selected['availability'], query=query,
                       countries=request.env['res.country'].search([], order='name'),
-                      states=request.env['res.country.state'].search([('country_id', '=', country)]),
+                      states=request.env['res.country.state'].search([], order='name'),
                       data=data, error=error, policy=site.sudo().gt_privacy_path,
                       token=data.get('token') or service._token(site, request.session.sid, query))
         return secure(request.render('gt_dealer_locator.enquiry', values, status=status))
@@ -207,4 +208,3 @@ class Enquiry(http.Controller):
                        else 'Dealer team') if branch else 'Head Office'
         return secure(request.render('gt_dealer_locator.received', dict(
             reference=receipt[2], destination=destination, subject=lead.gt_product_id.name or lead.gt_category_id.name)))
-

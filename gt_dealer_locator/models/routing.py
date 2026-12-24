@@ -435,7 +435,9 @@ class Lead(models.Model):
 
     def _assert_portal_write_access(self):
         if not self.env.su:
-            self.check_access('read')
+            self.check_access('read' if self.env.user.share else 'write')
+            if any(self.mapped('gt_reference')):
+                raise AccessError(_('Use the internal CRM form for dealer enquiries.'))
         return super()._assert_portal_write_access()
 
     def _message_subscribe(self, partner_ids=None, subtype_ids=None, customer_ids=None):
@@ -576,4 +578,3 @@ class DealerMail(models.Model):
                 continue
             super(DealerMail, mail)._send(*args, **kwargs)
         return True
-

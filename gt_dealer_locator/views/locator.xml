@@ -5,7 +5,7 @@
                 <a class="btn btn-outline-primary" t-attf-href="/dealer-locator?product={{product.id}}">
                     <i class="fa fa-map-marker me-2" aria-hidden="true"/>Find a Dealer
                 </a>
-                <small class="d-block mt-2">Dealer availability applies to the product template, across all variants.</small>
+                <small class="d-block mt-2">Dealer availability applies to the product template, across all variants. Dealer-reported availability. Contact dealer to confirm.</small>
             </div>
         </xpath>
     </template>
@@ -58,7 +58,7 @@
             <div class="mt-auto"><i class="fa fa-phone me-2" aria-hidden="true"/><t t-out="row['phone']"/></div>
             <div class="d-flex gap-2 flex-wrap align-items-center">
                 <a class="btn gt_primary" t-att-href="row['enquiry']">Send Enquiry</a>
-                <a t-if="not profile" class="btn gt_primary" t-att-href="row['profile']">View Dealer</a>
+                <a t-if="not profile" class="btn gt_secondary" t-att-href="row['profile']">View Dealer</a>
                 <a class="btn gt_secondary" t-att-href="row['directions']" target="_blank" rel="noopener noreferrer">Get Directions <i class="fa fa-external-link" aria-hidden="true"/></a>
             </div>
         </article>
@@ -74,11 +74,11 @@
 
     <template id="directory" name="Dealer locator">
         <t t-call="website.layout">
-            <t t-set="additional_title">Find Your Nearest Dealer</t>
+            <t t-set="additional_title">Find a dealer</t>
             <main id="wrap" class="gt_locator">
                 <header class="gt_hero"><div class="container">
-                    <h1>Find Your Nearest Dealer</h1>
-                    <p>Find authorized dealers for the products you need.</p>
+                    <h1>Find a dealer</h1>
+                    <p>Choose a product and enter your service area to find a local branch.</p>
                 </div></header>
                 <div class="container gt_body">
                     <div t-if="reason=='disabled'" class="gt_panel">Dealer locator is currently disabled. <a href="/">Return home</a></div>
@@ -170,7 +170,9 @@
                             </div>
                             <p t-if="not items">Contact this dealer for product details.</p>
                             <form method="get"><input type="hidden" name="search" t-att-value="search_key"/>
-                                <input t-foreach="['product','category']" t-as="key" t-if="q.get(key)" type="hidden" t-att-name="key" t-att-value="q[key]"/>
+                                <t t-foreach="['product','category']" t-as="key">
+                                    <input t-if="q.get(key)" type="hidden" t-att-name="key" t-att-value="q[key]"/>
+                                </t>
                                 <t t-call="gt_dealer_locator.pager"/>
                             </form>
                         </div>
@@ -180,5 +182,3 @@
         </t>
     </template>
 </odoo>
-
-

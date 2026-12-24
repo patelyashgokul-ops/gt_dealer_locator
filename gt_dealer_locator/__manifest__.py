@@ -1,7 +1,7 @@
 {
     "name": "Dealer Locator & Lead Routing",
-    "summary": "Manage dealer branches, service areas, product coverage and reported availability",
-    "version": "20.0.4.0.0",
+    "summary": "Find dealers by product, territory and reported availability, then route enquiries to CRM",
+    "version": "20.0.5.0.0",
     "author": "Golok Technology",
     "support": "patelyash.gokul@gmail.com",
     "category": "Sales/CRM",
@@ -14,8 +14,9 @@
     "assets": {"web.assets_frontend": ["gt_dealer_locator/static/src/locator.scss",
                                        "gt_dealer_locator/static/src/locator.js", "gt_dealer_locator/static/src/enquiry.js"]},
     "demo": ["data/demo.xml"],
+    "description": "With customer consent, email the selected branch the customer name, email, "
+                   "optional phone, city, product or category and request. Track follow-up in CRM.",
+    "uninstall_hook": "uninstall_hook",
     "application": True,
     "installable": True,
 }
-
-
