@@ -14,7 +14,8 @@
     "assets": {"web.assets_frontend": ["gt_dealer_locator/static/src/locator.scss",
                                        "gt_dealer_locator/static/src/locator.js", "gt_dealer_locator/static/src/enquiry.js"]},
     "demo": ["data/demo.xml"],
-    "images": ["static/description/locator.png"],
+    "images": ["static/description/banner.gif"],
+    "live_test_url": "https://mail.google.com/mail/?view=cm&fs=1&to=patelyash.gokul%40gmail.com&su=Schedule%20Demo%20-%20Dealer%20Locator%20%26%20Lead%20Routing",
     "description": "With customer consent, email the selected branch the customer name, email, "
                    "optional phone, city, product or category and request. Track follow-up in CRM.",
     "uninstall_hook": "uninstall_hook",
